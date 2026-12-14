@@ -19,15 +19,6 @@ import (
 // notice by eye today.
 const gatewayTF = "../../../../infra/modules/api_gateway_lambda/main.tf"
 
-// gatewayOnly are gateway routes with no matching mux pattern. There is no
-// exception list in the other direction: every pattern the mux serves needs a
-// route, public (GET /health) or protected, or it is unreachable in production.
-var gatewayOnly = map[string]string{
-	// Answered by the withCORS wrapper rather than by a mux pattern — see the
-	// note on dashboard_public_routes.
-	"OPTIONS /{proxy+}": "handled by the CORS wrapper, not by a mux pattern",
-}
-
 var (
 	muxRouteRE     = regexp.MustCompile(`mux\.Handle(?:Func)?\("([A-Z]+ [^"]+)"`)
 	tfRouteRE      = regexp.MustCompile(`"([A-Z]+ /[^"]*)"`)
@@ -61,10 +52,6 @@ func TestGatewayRoutesMatchTheMux(t *testing.T) {
 
 	for route := range gateway {
 		if _, ok := mux[route]; ok {
-			continue
-		}
-		if why, expected := gatewayOnly[route]; expected {
-			t.Logf("%s: not in the mux on purpose (%s)", route, why)
 			continue
 		}
 		t.Errorf("%s is routed by %s but no handler is registered for it in app.go — "+

@@ -24,16 +24,9 @@ type App struct {
 
 // NewGateway is used by the deployed Lambda behind API Gateway's Cognito JWT
 // authorizer, which has already validated the request's JWT before Lambda
-// runs — see bridge.go's gatewayClaims. This still adds its own CORS headers
-// via withCORS (needed for the OPTIONS preflight route, which API Gateway
-// forwards straight to the Lambda — see the comment on
-// dashboard_public_routes in infra/modules/api_gateway_lambda/main.tf) even
-// though API Gateway's own cors_configuration also covers this API: once
-// cors_configuration is set, API Gateway overrides whatever CORS headers the
-// backend integration returns with its own, so there's no duplication —
-// cors_configuration's real job is attaching CORS headers to responses API
-// Gateway generates itself, like a 401/403 from the JWT authorizer rejecting
-// a request before it ever reaches this Lambda.
+// runs — see bridge.go's gatewayClaims. The HTTP API handles browser CORS
+// through its cors_configuration; it has no explicit OPTIONS route, so
+// preflight requests are answered at the gateway instead of reaching Lambda.
 func NewGateway(finStore pkgfinance.Store, payRepo pkgpayments.Repository, fiadoStore pkgfiado.Store) *App {
 	return newApp(finStore, payRepo, fiadoStore, apiauth.GatewayMiddleware)
 }
