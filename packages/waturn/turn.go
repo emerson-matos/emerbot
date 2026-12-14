@@ -12,8 +12,9 @@
 //
 // # What the queue guarantees, and what it does not
 //
-// Messages are grouped by phone (MessageGroupId), and SQS FIFO keeps only one
-// batch of a group in flight at a time. So:
+// Messages are grouped by sender (MessageGroupId) — the phone, which the webhook
+// resolves from the business-scoped user ID when Meta omits it — and SQS FIFO
+// keeps only one batch of a group in flight at a time. So:
 //
 //   - two messages from the same phone are processed in the order they were
 //     sent, one after the other — which is what the agent needs, since it reads

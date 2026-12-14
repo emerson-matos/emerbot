@@ -24,7 +24,12 @@ import (
 )
 
 type Request struct {
-	UserID        string `json:"user_id"`
+	// UserID is the sender's phone, as Meta's `from`. Empty when the person
+	// hides their number, in which case BSUID is all there is.
+	UserID string `json:"user_id"`
+	// BSUID is the sender's business-scoped user ID (`from_user_id`), when
+	// Meta sends one.
+	BSUID         string `json:"bsuid,omitempty"`
 	MessageID     string `json:"message_id"`
 	PhoneNumberID string `json:"phone_number_id"`
 	Text          string `json:"text"`
@@ -115,6 +120,8 @@ type waStatus struct {
 // asked and answered (ADR-029).
 type SessionStore interface {
 	RecordInbound(ctx context.Context, phone string, at time.Time) error
+	LinkUserID(ctx context.Context, userID, phone string) error
+	PhoneForUserID(ctx context.Context, userID string) (string, error)
 }
 
 // Publisher hands an extracted message to the worker. This is the webhook's
@@ -182,9 +189,23 @@ func NewFromEnvWithPublisher(secret, graphAPIToken string, queue Publisher) *App
 // Handle takes one extracted message as far as the queue and reports the status
 // Meta should get for it.
 func (a *App) Handle(ctx context.Context, req Request) (int, error) {
+	sender, err := a.resolveSender(ctx, req)
+	if err != nil {
+		// A sender we could not resolve is a transient store failure, not a bad
+		// message: answering under the BSUID instead would split the person's
+		// history in two, so Meta retries.
+		return http.StatusInternalServerError, err
+	}
+	req.UserID = sender
+
 	message, err := normalize(req)
 	if err != nil {
 		return http.StatusBadRequest, err
+	}
+	if message.UserID == "" {
+		// Neither `from` nor `from_user_id`: there is nobody to answer, and a
+		// retry will not invent one. 4xx, so Meta does not redeliver it for days.
+		return http.StatusBadRequest, wainbound.ErrNoSender
 	}
 
 	if a.whatsappClient != nil {
@@ -220,6 +241,40 @@ func (a *App) Handle(ctx context.Context, req Request) (int, error) {
 	}
 
 	return http.StatusOK, nil
+}
+
+// resolveSender decides the one identity a message travels under. The phone is
+// it whenever Meta sends one: the conversation history, the long-term memory,
+// the FIFO group and the customer-service window the notifier checks against
+// the Cognito phone are all keyed by it. When both IDs arrive, the pair is
+// linked, so that once the person hides their number their BSUID-only messages
+// resolve back to the same phone instead of starting a second conversation.
+// Only a BSUID never seen beside a phone travels as itself.
+func (a *App) resolveSender(ctx context.Context, req Request) (string, error) {
+	phone := strings.TrimSpace(req.UserID)
+	bsuid := strings.TrimSpace(req.BSUID)
+	if a.sessions == nil || bsuid == "" {
+		if phone != "" {
+			return phone, nil
+		}
+		return bsuid, nil
+	}
+	if phone != "" {
+		// Best-effort, like the window: the message is answered either way,
+		// and the next one carrying both IDs writes the link again.
+		if err := a.sessions.LinkUserID(ctx, bsuid, phone); err != nil {
+			log.Printf("link business-scoped user id: %v", err)
+		}
+		return phone, nil
+	}
+	linked, err := a.sessions.PhoneForUserID(ctx, bsuid)
+	if err != nil {
+		return "", fmt.Errorf("resolve business-scoped user id: %w", err)
+	}
+	if linked != "" {
+		return linked, nil
+	}
+	return bsuid, nil
 }
 
 func (a *App) HandleVerification(mode, token, challenge string) events.APIGatewayV2HTTPResponse {
@@ -275,17 +330,11 @@ func FromWAWebhook(body []byte) ([]Request, error) {
 					log.Printf("ignoring unsupported whatsapp message type=%s message_id=%s", msg.Type, msg.ID)
 					continue
 				}
-				// The phone stays the identity whenever Meta sends it: the
-				// conversation history, the long-term memory, the FIFO group and
-				// the customer-service window the notifier checks against the
-				// Cognito phone are all keyed by it. The business-scoped user ID
-				// is only a fallback for senders whose number Meta omits.
-				userID := msg.From
-				if userID == "" {
-					userID = msg.FromUserID
-				}
+				// Both IDs travel; which one the message is answered under is
+				// Handle's call (resolveSender), because it needs the store.
 				reqs = append(reqs, Request{
-					UserID:        userID,
+					UserID:        msg.From,
+					BSUID:         msg.FromUserID,
 					MessageID:     msg.ID,
 					PhoneNumberID: val.Metadata.PhoneNumberID,
 					Text:          msg.Text.Body,

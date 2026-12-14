@@ -65,6 +65,48 @@ func (s *DynamoDBStore) RecordInbound(ctx context.Context, phone string, at time
 	return nil
 }
 
+func (s *DynamoDBStore) LinkUserID(ctx context.Context, userID, phone string) error {
+	if userID == "" || phone == "" {
+		return nil
+	}
+	// No ExpiresAt on purpose: the TTL attribute is what DynamoDB deletes by,
+	// and a link must outlive every message that could have refreshed it.
+	_, err := s.client.PutItem(ctx, &dynamodb.PutItemInput{
+		TableName: aws.String(s.tableName),
+		Item: map[string]types.AttributeValue{
+			"Phone":  &types.AttributeValueMemberS{Value: linkKeyPrefix + userID},
+			"Number": &types.AttributeValueMemberS{Value: phone},
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("link user id: %w", err)
+	}
+	return nil
+}
+
+func (s *DynamoDBStore) PhoneForUserID(ctx context.Context, userID string) (string, error) {
+	if userID == "" {
+		return "", nil
+	}
+	out, err := s.client.GetItem(ctx, &dynamodb.GetItemInput{
+		TableName: aws.String(s.tableName),
+		Key: map[string]types.AttributeValue{
+			"Phone": &types.AttributeValueMemberS{Value: linkKeyPrefix + userID},
+		},
+	})
+	if err != nil {
+		return "", fmt.Errorf("phone for user id: %w", err)
+	}
+	if out.Item == nil {
+		return "", nil
+	}
+	number, ok := out.Item["Number"].(*types.AttributeValueMemberS)
+	if !ok {
+		return "", nil
+	}
+	return number.Value, nil
+}
+
 func (s *DynamoDBStore) Processed(ctx context.Context, messageID string, now time.Time) (bool, error) {
 	if messageID == "" {
 		return false, nil

@@ -96,6 +96,8 @@ resource "aws_dynamodb_table" "financial_entries" {
 # (see packages/wasession). Provisioned rather than on-demand so it stays inside
 # the account's 25/25 Always-Free allowance (on-demand is billed per request);
 # a few messages/day sit far under this, and TTL keeps it to ~a dozen items.
+# It also holds one BSUID#<id> -> phone link per person, without TTL on purpose
+# (it is needed exactly when Meta stops sending the phone that refreshes it).
 resource "aws_dynamodb_table" "whatsapp_sessions" {
   name           = "${local.prefix}-whatsapp-sessions"
   billing_mode   = "PROVISIONED"
@@ -263,7 +265,9 @@ resource "aws_lambda_permission" "allow_apigw" {
 # mark is now written when processing ends, so there is nothing to give back.
 # ---------------------------------------------------------------------------
 
-# One session item per inbound message: the 24h customer-service window.
+# One session item per inbound message: the 24h customer-service window. Plus
+# the BSUID -> phone link: written (PutItem) when Meta sends both IDs, read
+# (GetItem) when it sends only the business-scoped one.
 resource "aws_iam_role_policy" "webhook_sessions" {
   name = "${local.prefix}-webhook-sessions"
   role = aws_iam_role.lambda_exec.id
@@ -272,7 +276,7 @@ resource "aws_iam_role_policy" "webhook_sessions" {
     Version = "2012-10-17"
     Statement = [{
       Effect   = "Allow"
-      Action   = ["dynamodb:PutItem"]
+      Action   = ["dynamodb:GetItem", "dynamodb:PutItem"]
       Resource = [aws_dynamodb_table.whatsapp_sessions.arn]
     }]
   })

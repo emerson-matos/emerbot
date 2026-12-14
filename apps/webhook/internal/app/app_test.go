@@ -15,6 +15,7 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/emerson/emerbot/packages/wainbound"
+	"github.com/emerson/emerbot/packages/wasession"
 )
 
 func TestHandleLambdaOK(t *testing.T) {
@@ -110,9 +111,90 @@ func TestFromWAWebhookUsesBSUIDWhenPhoneNumberIsOmitted(t *testing.T) {
 	if len(reqs) != 1 {
 		t.Fatalf("got %d requests, want 1", len(reqs))
 	}
-	if reqs[0].UserID != "US.13491208655302741918" {
-		t.Fatalf("user ID = %q, want the BSUID", reqs[0].UserID)
+	if reqs[0].UserID != "" || reqs[0].BSUID != "US.13491208655302741918" {
+		t.Fatalf("user ID = %q, BSUID = %q; want no phone and the BSUID", reqs[0].UserID, reqs[0].BSUID)
 	}
+}
+
+func TestHandleResolvesBSUIDToTheLinkedPhone(t *testing.T) {
+	t.Parallel()
+
+	queue := &fakePublisher{}
+	sessions := wasession.NewInMemoryStore()
+	app := New(queue, &fakeWhatsAppClient{}, "secret", "verify", sessions)
+	ctx := context.Background()
+
+	// While the person still shares the number, both IDs arrive and are linked.
+	if status, err := app.Handle(ctx, Request{UserID: "5511999999999", BSUID: "BR.1", MessageID: "m1", Text: "oi"}); err != nil || status != http.StatusOK {
+		t.Fatalf("first message: status %d, err %v", status, err)
+	}
+	// Once they hide it, the BSUID alone must still be the same conversation.
+	if status, err := app.Handle(ctx, Request{BSUID: "BR.1", MessageID: "m2", Text: "e agora?"}); err != nil || status != http.StatusOK {
+		t.Fatalf("second message: status %d, err %v", status, err)
+	}
+	if len(queue.published) != 2 {
+		t.Fatalf("published %d envelopes, want 2", len(queue.published))
+	}
+	for i, env := range queue.published {
+		if env.Message.UserID != "5511999999999" {
+			t.Fatalf("message %d user = %q, want the linked phone", i, env.Message.UserID)
+		}
+	}
+	// And the notifier, which looks the window up by phone, must find it open.
+	until, err := sessions.ActiveUntil(ctx, "5511999999999")
+	if err != nil || until.IsZero() {
+		t.Fatalf("window for the phone = %v (err %v), want it open", until, err)
+	}
+}
+
+func TestHandleUnlinkedBSUIDTravelsAsItself(t *testing.T) {
+	t.Parallel()
+
+	queue := &fakePublisher{}
+	app := New(queue, &fakeWhatsAppClient{}, "secret", "verify", wasession.NewInMemoryStore())
+
+	if status, err := app.Handle(context.Background(), Request{BSUID: "BR.2", MessageID: "m1", Text: "oi"}); err != nil || status != http.StatusOK {
+		t.Fatalf("status %d, err %v", status, err)
+	}
+	if len(queue.published) != 1 || queue.published[0].Message.UserID != "BR.2" {
+		t.Fatalf("published %+v, want one envelope under the BSUID", queue.published)
+	}
+}
+
+func TestHandleRetriesWhenTheLinkLookupFails(t *testing.T) {
+	t.Parallel()
+
+	queue := &fakePublisher{}
+	app := New(queue, &fakeWhatsAppClient{}, "secret", "verify", failingLinks{wasession.NewInMemoryStore()})
+
+	status, err := app.Handle(context.Background(), Request{BSUID: "BR.3", MessageID: "m1", Text: "oi"})
+	if err == nil || status != http.StatusInternalServerError {
+		t.Fatalf("status %d, err %v; want a 500 so Meta redelivers", status, err)
+	}
+	if len(queue.published) != 0 {
+		t.Fatal("a message whose sender could not be resolved must not be enqueued under a guess")
+	}
+}
+
+func TestHandleRejectsAMessageWithNoSender(t *testing.T) {
+	t.Parallel()
+
+	queue := &fakePublisher{}
+	app := New(queue, &fakeWhatsAppClient{}, "secret", "verify", wasession.NewInMemoryStore())
+
+	status, err := app.Handle(context.Background(), Request{MessageID: "m1", Text: "oi"})
+	if err == nil || status != http.StatusBadRequest {
+		t.Fatalf("status %d, err %v; want a 400 (a retry will not invent a sender)", status, err)
+	}
+	if len(queue.published) != 0 {
+		t.Fatal("a message with no sender must not be enqueued")
+	}
+}
+
+type failingLinks struct{ *wasession.InMemoryStore }
+
+func (failingLinks) PhoneForUserID(context.Context, string) (string, error) {
+	return "", errors.New("dynamodb is down")
 }
 
 func TestHandleLambdaRejectsInvalidSignature(t *testing.T) {
