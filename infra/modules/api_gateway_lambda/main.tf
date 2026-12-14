@@ -596,19 +596,13 @@ locals {
     "GET /fiado", "GET /fiado/movimentos",
     "GET /fiado/{cliente}", "GET /fiado/{cliente}/movimentos",
   ])
-  # An explicit OPTIONS route is still required: API Gateway's automatic CORS
-  # preflight handling only kicks in for a path with *no* route at all. Every
-  # dashboard path already has a route for some other method (GET/POST/...),
-  # so an OPTIONS request to it is a genuine method mismatch the gateway
-  # answers with its own plain 405 — cors_configuration attaches CORS headers
-  # to that 405, but the status code alone fails the browser's preflight
-  # check regardless of headers present. Routing OPTIONS to the Lambda here
-  # (see withCORS in app.go) gets the required 2xx; cors_configuration above
-  # then overrides whatever headers the Lambda sends with the API's own
-  # (confirmed: API Gateway ignores CORS headers returned by the backend
-  # integration once cors_configuration is set), so there's no conflict.
+  # Let API Gateway's cors_configuration answer browser preflight requests.
+  # Do not add an explicit OPTIONS route: it forwards OPTIONS to the Lambda,
+  # and the deployed response was a 204 without Access-Control-Allow-Origin.
+  # The separate GET/POST /webhook routes below are server-to-server Meta
+  # callbacks; browser CORS does not govern those requests.
   dashboard_public_routes = toset([
-    "GET /health", "OPTIONS /{proxy+}",
+    "GET /health",
   ])
 }
 
