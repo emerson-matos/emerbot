@@ -83,7 +83,7 @@ func TestHandleWebhookHTTPProcessesBatchedMessages(t *testing.T) {
 	}
 }
 
-func TestFromWAWebhookPrefersBSUIDWhenPhoneNumberIsPresent(t *testing.T) {
+func TestFromWAWebhookPrefersPhoneWhenPhoneNumberIsPresent(t *testing.T) {
 	t.Parallel()
 
 	body := []byte(`{"entry":[{"changes":[{"value":{"metadata":{"phone_number_id":"business-phone"},"contacts":[{"user_id":"US.13491208655302741918"}],"messages":[{"from":"16315551181","from_user_id":"US.13491208655302741918","id":"wamid.1","timestamp":"1504902988","type":"text","text":{"body":"hello"}}]}}]}]}`)
@@ -94,8 +94,8 @@ func TestFromWAWebhookPrefersBSUIDWhenPhoneNumberIsPresent(t *testing.T) {
 	if len(reqs) != 1 {
 		t.Fatalf("got %d requests, want 1", len(reqs))
 	}
-	if reqs[0].UserID != "US.13491208655302741918" {
-		t.Fatalf("user ID = %q, want the BSUID", reqs[0].UserID)
+	if reqs[0].UserID != "16315551181" {
+		t.Fatalf("user ID = %q, want the phone (history and the notifier window are keyed by it)", reqs[0].UserID)
 	}
 }
 

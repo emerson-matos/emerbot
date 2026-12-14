@@ -51,7 +51,8 @@ func NewSQSPublisherWithClient(client SQSAPI, queueURL string) *SQSPublisher {
 
 // Publish enqueues one envelope.
 //
-// MessageGroupId is the sender's phone, which is the whole reason this is a FIFO
+// MessageGroupId is the sender's ID — the phone, or the business-scoped user
+// ID when Meta omits the number — which is the whole reason this is a FIFO
 // queue and not an async invoke: the agent reads the conversation history as
 // input, so two messages from the same phone processed in parallel are not two
 // independent runs — the second can read a past the first has not written yet
