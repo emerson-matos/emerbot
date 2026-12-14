@@ -108,12 +108,18 @@ func (c *MetaClient) SendText(ctx context.Context, phoneNumberID, to, messageBod
 
 // metaRecipient chooses the Cloud API field for a phone number or a
 // business-scoped user ID. BSUIDs begin with a two-letter country code and a
-// period (parent BSUIDs add "ENT" after that prefix).
+// period (parent BSUIDs add "ENT" after that prefix). Meta documents the code
+// in upper case; either case is accepted, since a phone is digits only and
+// cannot match either way, while a BSUID sent as `to` would be refused.
 func metaRecipient(id string) (phone, recipient string) {
-	if len(id) > 3 && id[0] >= 'A' && id[0] <= 'Z' && id[1] >= 'A' && id[1] <= 'Z' && id[2] == '.' {
+	if len(id) > 3 && isASCIILetter(id[0]) && isASCIILetter(id[1]) && id[2] == '.' {
 		return "", id
 	}
 	return id, ""
+}
+
+func isASCIILetter(c byte) bool {
+	return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
 }
 
 func (c *MetaClient) postJSON(ctx context.Context, phoneNumberID string, payload any, expectedStatus ...int) ([]byte, error) {

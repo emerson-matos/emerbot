@@ -24,6 +24,11 @@ const DedupWindow = 48 * time.Hour
 // collide with a phone number (which is all digits) in the shared table.
 const dedupKeyPrefix = "MSGID#"
 
+// linkKeyPrefix namespaces the items that tie a WhatsApp business-scoped user
+// ID (BSUID) to the phone it was last seen with. Same reasoning as
+// dedupKeyPrefix: a phone is all digits, so the prefix can never collide.
+const linkKeyPrefix = "BSUID#"
+
 // Store persists the "phone last messaged us" signal behind the 24h window,
 // and the mark that says a message has been answered.
 //
@@ -35,10 +40,23 @@ const dedupKeyPrefix = "MSGID#"
 // when the dedup half changed.
 type Store interface {
 	// RecordInbound marks that phone messaged us at `at`; the session is then
-	// active until at+Window. The webhook passes the sender's phone whenever
-	// Meta sends one; a sender with no number is recorded under the
-	// business-scoped user ID, which no notifier recipient matches yet.
+	// active until at+Window. The webhook passes the sender's phone, resolved
+	// through PhoneForUserID when Meta omits it; only a sender whose number we
+	// have never seen is recorded under the business-scoped user ID, which no
+	// notifier recipient matches.
 	RecordInbound(ctx context.Context, phone string, at time.Time) error
+	// LinkUserID records that the business-scoped user ID userID belongs to
+	// phone. Meta sends both while it still shares the number, and only the
+	// BSUID once the person hides it; the link is what keeps that person one
+	// conversation, one FIFO group and one notifier window instead of two.
+	//
+	// It does not expire: the moment it is needed is precisely when Meta has
+	// stopped sending the phone, so nothing could refresh it. A later message
+	// carrying both IDs overwrites it, which is how a number change lands.
+	LinkUserID(ctx context.Context, userID, phone string) error
+	// PhoneForUserID returns the phone last linked to userID, or "" when none
+	// is known.
+	PhoneForUserID(ctx context.Context, userID string) (string, error)
 	// Active reports whether phone's session is still open as of `now`.
 	Active(ctx context.Context, phone string, now time.Time) (bool, error)
 	// ActiveUntil reports when phone's window closes, which is what a caller

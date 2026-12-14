@@ -24,7 +24,12 @@ import (
 )
 
 type Request struct {
-	UserID        string `json:"user_id"`
+	// UserID is the sender's phone, as Meta's `from`. Empty when the person
+	// hides their number, in which case BSUID is all there is.
+	UserID string `json:"user_id"`
+	// BSUID is the sender's business-scoped user ID (`from_user_id`), when
+	// Meta sends one.
+	BSUID         string `json:"bsuid,omitempty"`
 	MessageID     string `json:"message_id"`
 	PhoneNumberID string `json:"phone_number_id"`
 	Text          string `json:"text"`
@@ -76,6 +81,19 @@ type waMessage struct {
 	Timestamp  string     `json:"timestamp"`
 	Type       string     `json:"type"`
 	Text       waTextBody `json:"text"`
+	System     waSystem   `json:"system"`
+}
+
+// waSystem is the body of a `system` message. The one this webhook reads is the
+// identity change: Meta regenerates a person's BSUID when they change number
+// (`user_changed_number`) and can change it with no number to share at all
+// (`user_changed_user_id`), and in both cases names the previous BSUID — the
+// only thing that ties the new one to the person already on file.
+type waSystem struct {
+	Type           string `json:"type"`
+	WaID           string `json:"wa_id"`
+	UserID         string `json:"user_id"`
+	PreviousUserID string `json:"previous_user_id"`
 }
 
 type waTextBody struct {
@@ -115,6 +133,8 @@ type waStatus struct {
 // asked and answered (ADR-029).
 type SessionStore interface {
 	RecordInbound(ctx context.Context, phone string, at time.Time) error
+	LinkUserID(ctx context.Context, userID, phone string) error
+	PhoneForUserID(ctx context.Context, userID string) (string, error)
 }
 
 // Publisher hands an extracted message to the worker. This is the webhook's
@@ -182,9 +202,23 @@ func NewFromEnvWithPublisher(secret, graphAPIToken string, queue Publisher) *App
 // Handle takes one extracted message as far as the queue and reports the status
 // Meta should get for it.
 func (a *App) Handle(ctx context.Context, req Request) (int, error) {
+	sender, err := a.resolveSender(ctx, req)
+	if err != nil {
+		// A sender we could not resolve is a transient store failure, not a bad
+		// message: answering under the BSUID instead would split the person's
+		// history in two, so Meta retries.
+		return http.StatusInternalServerError, err
+	}
+	req.UserID = sender
+
 	message, err := normalize(req)
 	if err != nil {
 		return http.StatusBadRequest, err
+	}
+	if message.UserID == "" {
+		// Neither `from` nor `from_user_id`: there is nobody to answer, and a
+		// retry will not invent one. 4xx, so Meta does not redeliver it for days.
+		return http.StatusBadRequest, wainbound.ErrNoSender
 	}
 
 	if a.whatsappClient != nil {
@@ -222,6 +256,72 @@ func (a *App) Handle(ctx context.Context, req Request) (int, error) {
 	return http.StatusOK, nil
 }
 
+// resolveSender decides the one identity a message travels under. The phone is
+// it whenever Meta sends one: the conversation history, the long-term memory,
+// the FIFO group and the customer-service window the notifier checks against
+// the Cognito phone are all keyed by it. When both IDs arrive, the pair is
+// linked, so that once the person hides their number their BSUID-only messages
+// resolve back to the same phone instead of starting a second conversation.
+// Only a BSUID never seen beside a phone travels as itself.
+func (a *App) resolveSender(ctx context.Context, req Request) (string, error) {
+	phone := strings.TrimSpace(req.UserID)
+	bsuid := strings.TrimSpace(req.BSUID)
+	if a.sessions == nil || bsuid == "" {
+		if phone != "" {
+			return phone, nil
+		}
+		return bsuid, nil
+	}
+	if phone != "" {
+		// Best-effort, like the window: the message is answered either way,
+		// and the next one carrying both IDs writes the link again.
+		if err := a.sessions.LinkUserID(ctx, bsuid, phone); err != nil {
+			log.Printf("link business-scoped user id: %v", err)
+		}
+		return phone, nil
+	}
+	linked, err := a.sessions.PhoneForUserID(ctx, bsuid)
+	if err != nil {
+		return "", fmt.Errorf("resolve business-scoped user id: %w", err)
+	}
+	if linked != "" {
+		return linked, nil
+	}
+	return bsuid, nil
+}
+
+// HandleIdentityChange moves the BSUID -> phone link to the person's new BSUID.
+// The phone is the one Meta shares with the change, or else the one already
+// linked to the previous BSUID — which is the case the change exists for:
+// `user_changed_user_id` usually arrives with no number at all.
+//
+// Unlike the link written beside a message, this one is not best-effort: no
+// later message will carry the previous BSUID to repair it, so a failure is a
+// 500 and Meta redelivers.
+func (a *App) HandleIdentityChange(ctx context.Context, c IdentityChange) (int, error) {
+	if a.sessions == nil || c.UserID == "" {
+		return http.StatusOK, nil
+	}
+	phone := strings.TrimSpace(c.Phone)
+	if phone == "" && c.PreviousUserID != "" {
+		linked, err := a.sessions.PhoneForUserID(ctx, c.PreviousUserID)
+		if err != nil {
+			return http.StatusInternalServerError, fmt.Errorf("resolve previous business-scoped user id: %w", err)
+		}
+		phone = linked
+	}
+	if phone == "" {
+		// Never seen beside a phone: there is no link to carry over, and the
+		// new BSUID will travel as itself, exactly as the old one did.
+		log.Printf("whatsapp %s: no phone known for the previous business-scoped user id; nothing to relink", c.Type)
+		return http.StatusOK, nil
+	}
+	if err := a.sessions.LinkUserID(ctx, c.UserID, phone); err != nil {
+		return http.StatusInternalServerError, err
+	}
+	return http.StatusOK, nil
+}
+
 func (a *App) HandleVerification(mode, token, challenge string) events.APIGatewayV2HTTPResponse {
 	if mode != "subscribe" {
 		return jsonResponseOrDie(http.StatusBadRequest, map[string]string{"error": "invalid mode"})
@@ -253,17 +353,40 @@ func waTimestamp(ts string) string {
 	return time.Unix(sec, 0).UTC().Format(time.RFC3339)
 }
 
+// IdentityChange is Meta telling us a sender's BSUID changed. It carries no text
+// and starts no turn; it only moves the BSUID -> phone link to the new ID.
+type IdentityChange struct {
+	Type           string
+	Phone          string // the sender's phone, when Meta can share it
+	UserID         string // the new BSUID
+	PreviousUserID string // the BSUID the link is currently under
+}
+
+// Batch is everything one webhook POST asks of us.
+type Batch struct {
+	Messages        []Request
+	IdentityChanges []IdentityChange
+}
+
 // FromWAWebhook parses a Meta webhook envelope into one Request per inbound text
 // message. A single POST can batch multiple entries/changes/messages, so all are
 // iterated; status callbacks and non-text messages are skipped. An envelope with
 // no text messages yields an empty slice (not an error); malformed JSON errors.
 func FromWAWebhook(body []byte) ([]Request, error) {
+	batch, err := ParseWAWebhook(body)
+	return batch.Messages, err
+}
+
+// ParseWAWebhook is FromWAWebhook plus the BSUID changes the same envelope
+// announces, which are not messages but must not be dropped either: a link left
+// under a retired BSUID turns the person's next message into a stranger's.
+func ParseWAWebhook(body []byte) (Batch, error) {
 	var wa waWebhook
 	if err := json.Unmarshal(body, &wa); err != nil {
-		return nil, err
+		return Batch{}, err
 	}
 
-	var reqs []Request
+	var batch Batch
 	for _, entry := range wa.Entry {
 		for _, change := range entry.Changes {
 			val := change.Value
@@ -271,21 +394,29 @@ func FromWAWebhook(body []byte) ([]Request, error) {
 				log.Printf("ignoring whatsapp status event status=%s message_id=%s", st.Status, st.ID)
 			}
 			for _, msg := range val.Messages {
+				if msg.Type == "system" && msg.System.UserID != "" &&
+					(msg.System.Type == "user_changed_user_id" || msg.System.Type == "user_changed_number") {
+					phone := msg.System.WaID
+					if phone == "" {
+						phone = msg.From
+					}
+					batch.IdentityChanges = append(batch.IdentityChanges, IdentityChange{
+						Type:           msg.System.Type,
+						Phone:          phone,
+						UserID:         msg.System.UserID,
+						PreviousUserID: msg.System.PreviousUserID,
+					})
+					continue
+				}
 				if msg.Type != "" && msg.Type != "text" {
 					log.Printf("ignoring unsupported whatsapp message type=%s message_id=%s", msg.Type, msg.ID)
 					continue
 				}
-				// The phone stays the identity whenever Meta sends it: the
-				// conversation history, the long-term memory, the FIFO group and
-				// the customer-service window the notifier checks against the
-				// Cognito phone are all keyed by it. The business-scoped user ID
-				// is only a fallback for senders whose number Meta omits.
-				userID := msg.From
-				if userID == "" {
-					userID = msg.FromUserID
-				}
-				reqs = append(reqs, Request{
-					UserID:        userID,
+				// Both IDs travel; which one the message is answered under is
+				// Handle's call (resolveSender), because it needs the store.
+				batch.Messages = append(batch.Messages, Request{
+					UserID:        msg.From,
+					BSUID:         msg.FromUserID,
 					MessageID:     msg.ID,
 					PhoneNumberID: val.Metadata.PhoneNumberID,
 					Text:          msg.Text.Body,
@@ -294,7 +425,7 @@ func FromWAWebhook(body []byte) ([]Request, error) {
 			}
 		}
 	}
-	return reqs, nil
+	return batch, nil
 }
 
 func normalize(req Request) (domain.Message, error) {

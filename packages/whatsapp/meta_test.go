@@ -90,6 +90,27 @@ func TestMetaClientSendReplyUsesRecipientForBSUID(t *testing.T) {
 	}
 }
 
+func TestMetaRecipient(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		id, phone, recipient string
+	}{
+		{"5511999999999", "5511999999999", ""},
+		{"US.13491208655302741918", "", "US.13491208655302741918"},
+		{"US.ENT.13491208655302741918", "", "US.ENT.13491208655302741918"},
+		{"br.123", "", "br.123"},
+		{"BR.", "BR.", ""},
+		{"", "", ""},
+	}
+	for _, tc := range cases {
+		phone, recipient := metaRecipient(tc.id)
+		if phone != tc.phone || recipient != tc.recipient {
+			t.Errorf("metaRecipient(%q) = (%q, %q), want (%q, %q)", tc.id, phone, recipient, tc.phone, tc.recipient)
+		}
+	}
+}
+
 func TestMetaClientSendTextUsesToForPhone(t *testing.T) {
 	t.Parallel()
 

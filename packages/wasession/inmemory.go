@@ -11,12 +11,14 @@ type InMemoryStore struct {
 	mu        sync.RWMutex
 	expires   map[string]time.Time // key: phone -> session expiry
 	processed map[string]time.Time // key: message ID -> dedup expiry
+	links     map[string]string    // key: business-scoped user ID -> phone
 }
 
 func NewInMemoryStore() *InMemoryStore {
 	return &InMemoryStore{
 		expires:   make(map[string]time.Time),
 		processed: make(map[string]time.Time),
+		links:     make(map[string]string),
 	}
 }
 
@@ -30,6 +32,22 @@ func (s *InMemoryStore) RecordInbound(_ context.Context, phone string, at time.T
 		s.expires[phone] = exp
 	}
 	return nil
+}
+
+func (s *InMemoryStore) LinkUserID(_ context.Context, userID, phone string) error {
+	if userID == "" || phone == "" {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.links[userID] = phone
+	return nil
+}
+
+func (s *InMemoryStore) PhoneForUserID(_ context.Context, userID string) (string, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.links[userID], nil
 }
 
 func (s *InMemoryStore) Processed(_ context.Context, messageID string, now time.Time) (bool, error) {

@@ -15,6 +15,7 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/emerson/emerbot/packages/wainbound"
+	"github.com/emerson/emerbot/packages/wasession"
 )
 
 func TestHandleLambdaOK(t *testing.T) {
@@ -110,9 +111,90 @@ func TestFromWAWebhookUsesBSUIDWhenPhoneNumberIsOmitted(t *testing.T) {
 	if len(reqs) != 1 {
 		t.Fatalf("got %d requests, want 1", len(reqs))
 	}
-	if reqs[0].UserID != "US.13491208655302741918" {
-		t.Fatalf("user ID = %q, want the BSUID", reqs[0].UserID)
+	if reqs[0].UserID != "" || reqs[0].BSUID != "US.13491208655302741918" {
+		t.Fatalf("user ID = %q, BSUID = %q; want no phone and the BSUID", reqs[0].UserID, reqs[0].BSUID)
 	}
+}
+
+func TestHandleResolvesBSUIDToTheLinkedPhone(t *testing.T) {
+	t.Parallel()
+
+	queue := &fakePublisher{}
+	sessions := wasession.NewInMemoryStore()
+	app := New(queue, &fakeWhatsAppClient{}, "secret", "verify", sessions)
+	ctx := context.Background()
+
+	// While the person still shares the number, both IDs arrive and are linked.
+	if status, err := app.Handle(ctx, Request{UserID: "5511999999999", BSUID: "BR.1", MessageID: "m1", Text: "oi"}); err != nil || status != http.StatusOK {
+		t.Fatalf("first message: status %d, err %v", status, err)
+	}
+	// Once they hide it, the BSUID alone must still be the same conversation.
+	if status, err := app.Handle(ctx, Request{BSUID: "BR.1", MessageID: "m2", Text: "e agora?"}); err != nil || status != http.StatusOK {
+		t.Fatalf("second message: status %d, err %v", status, err)
+	}
+	if len(queue.published) != 2 {
+		t.Fatalf("published %d envelopes, want 2", len(queue.published))
+	}
+	for i, env := range queue.published {
+		if env.Message.UserID != "5511999999999" {
+			t.Fatalf("message %d user = %q, want the linked phone", i, env.Message.UserID)
+		}
+	}
+	// And the notifier, which looks the window up by phone, must find it open.
+	until, err := sessions.ActiveUntil(ctx, "5511999999999")
+	if err != nil || until.IsZero() {
+		t.Fatalf("window for the phone = %v (err %v), want it open", until, err)
+	}
+}
+
+func TestHandleUnlinkedBSUIDTravelsAsItself(t *testing.T) {
+	t.Parallel()
+
+	queue := &fakePublisher{}
+	app := New(queue, &fakeWhatsAppClient{}, "secret", "verify", wasession.NewInMemoryStore())
+
+	if status, err := app.Handle(context.Background(), Request{BSUID: "BR.2", MessageID: "m1", Text: "oi"}); err != nil || status != http.StatusOK {
+		t.Fatalf("status %d, err %v", status, err)
+	}
+	if len(queue.published) != 1 || queue.published[0].Message.UserID != "BR.2" {
+		t.Fatalf("published %+v, want one envelope under the BSUID", queue.published)
+	}
+}
+
+func TestHandleRetriesWhenTheLinkLookupFails(t *testing.T) {
+	t.Parallel()
+
+	queue := &fakePublisher{}
+	app := New(queue, &fakeWhatsAppClient{}, "secret", "verify", failingLinks{wasession.NewInMemoryStore()})
+
+	status, err := app.Handle(context.Background(), Request{BSUID: "BR.3", MessageID: "m1", Text: "oi"})
+	if err == nil || status != http.StatusInternalServerError {
+		t.Fatalf("status %d, err %v; want a 500 so Meta redelivers", status, err)
+	}
+	if len(queue.published) != 0 {
+		t.Fatal("a message whose sender could not be resolved must not be enqueued under a guess")
+	}
+}
+
+func TestHandleRejectsAMessageWithNoSender(t *testing.T) {
+	t.Parallel()
+
+	queue := &fakePublisher{}
+	app := New(queue, &fakeWhatsAppClient{}, "secret", "verify", wasession.NewInMemoryStore())
+
+	status, err := app.Handle(context.Background(), Request{MessageID: "m1", Text: "oi"})
+	if err == nil || status != http.StatusBadRequest {
+		t.Fatalf("status %d, err %v; want a 400 (a retry will not invent a sender)", status, err)
+	}
+	if len(queue.published) != 0 {
+		t.Fatal("a message with no sender must not be enqueued")
+	}
+}
+
+type failingLinks struct{ *wasession.InMemoryStore }
+
+func (failingLinks) PhoneForUserID(context.Context, string) (string, error) {
+	return "", errors.New("dynamodb is down")
 }
 
 func TestHandleLambdaRejectsInvalidSignature(t *testing.T) {
@@ -537,4 +619,102 @@ func testImageWebhook() string {
 	    }]
 	  }]
 	}`
+}
+
+// The payload Meta documents for a BSUID that changed with no phone to share.
+const bsuidChangeThenMessage = `{"entry":[{"changes":[{"value":{"metadata":{"phone_number_id":"business-phone"},"messages":[` +
+	`{"id":"wamid.sys","timestamp":"1504902988","type":"system","system":{"body":"User changed from BR.OLD to BR.NEW","user_id":"BR.NEW","previous_user_id":"BR.OLD","type":"user_changed_user_id"}},` +
+	`{"id":"wamid.2","timestamp":"1504902990","from_user_id":"BR.NEW","type":"text","text":{"body":"ainda sou eu"}}` +
+	`]},"field":"messages"}]}]}`
+
+func TestParseWAWebhookReadsBSUIDChanges(t *testing.T) {
+	t.Parallel()
+
+	batch, err := ParseWAWebhook([]byte(bsuidChangeThenMessage))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(batch.IdentityChanges) != 1 {
+		t.Fatalf("got %d identity changes, want 1", len(batch.IdentityChanges))
+	}
+	c := batch.IdentityChanges[0]
+	if c.Type != "user_changed_user_id" || c.UserID != "BR.NEW" || c.PreviousUserID != "BR.OLD" || c.Phone != "" {
+		t.Fatalf("change = %+v", c)
+	}
+	if len(batch.Messages) != 1 || batch.Messages[0].BSUID != "BR.NEW" {
+		t.Fatalf("messages = %+v, want only the text message", batch.Messages)
+	}
+}
+
+func TestHandleWebhookHTTPCarriesTheLinkAcrossABSUIDChange(t *testing.T) {
+	t.Parallel()
+
+	queue := &fakePublisher{}
+	sessions := wasession.NewInMemoryStore()
+	app := New(queue, &fakeWhatsAppClient{}, "secret", "verify", sessions)
+	ctx := context.Background()
+	if err := sessions.LinkUserID(ctx, "BR.OLD", "5511999999999"); err != nil {
+		t.Fatal(err)
+	}
+
+	body := []byte(bsuidChangeThenMessage)
+	resp, err := app.HandleWebhookHTTP(ctx, WebhookHTTPRequest{
+		Method: http.MethodPost,
+		Header: map[string]string{"X-Hub-Signature-256": signBytes(body, app.secret)},
+		Body:   body,
+	})
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("status %d, err %v", resp.StatusCode, err)
+	}
+	if got, _ := sessions.PhoneForUserID(ctx, "BR.NEW"); got != "5511999999999" {
+		t.Fatalf("new BSUID links to %q, want the phone the old one had", got)
+	}
+	// The message after the change, in the same batch, is the same person.
+	if len(queue.published) != 1 || queue.published[0].Message.UserID != "5511999999999" {
+		t.Fatalf("published %+v, want the message under the phone", queue.published)
+	}
+}
+
+func TestHandleIdentityChangeUsesThePhoneMetaShares(t *testing.T) {
+	t.Parallel()
+
+	sessions := wasession.NewInMemoryStore()
+	app := New(&fakePublisher{}, &fakeWhatsAppClient{}, "secret", "verify", sessions)
+	ctx := context.Background()
+
+	// user_changed_number: a new phone and a regenerated BSUID.
+	status, err := app.HandleIdentityChange(ctx, IdentityChange{Type: "user_changed_number", Phone: "5511888888888", UserID: "BR.NEW", PreviousUserID: "BR.OLD"})
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("status %d, err %v", status, err)
+	}
+	if got, _ := sessions.PhoneForUserID(ctx, "BR.NEW"); got != "5511888888888" {
+		t.Fatalf("new BSUID links to %q, want the new phone", got)
+	}
+}
+
+func TestHandleIdentityChangeWithNothingToCarry(t *testing.T) {
+	t.Parallel()
+
+	sessions := wasession.NewInMemoryStore()
+	app := New(&fakePublisher{}, &fakeWhatsAppClient{}, "secret", "verify", sessions)
+	ctx := context.Background()
+
+	status, err := app.HandleIdentityChange(ctx, IdentityChange{Type: "user_changed_user_id", UserID: "BR.NEW", PreviousUserID: "BR.UNKNOWN"})
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("status %d, err %v; an unknown previous BSUID is not an error", status, err)
+	}
+	if got, _ := sessions.PhoneForUserID(ctx, "BR.NEW"); got != "" {
+		t.Fatalf("linked %q out of nothing", got)
+	}
+}
+
+func TestHandleIdentityChangeRetriesWhenTheLookupFails(t *testing.T) {
+	t.Parallel()
+
+	app := New(&fakePublisher{}, &fakeWhatsAppClient{}, "secret", "verify", failingLinks{wasession.NewInMemoryStore()})
+
+	status, err := app.HandleIdentityChange(context.Background(), IdentityChange{Type: "user_changed_user_id", UserID: "BR.NEW", PreviousUserID: "BR.OLD"})
+	if err == nil || status != http.StatusInternalServerError {
+		t.Fatalf("status %d, err %v; want a 500, since nothing later can repair the link", status, err)
+	}
 }

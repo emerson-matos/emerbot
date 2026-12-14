@@ -295,3 +295,36 @@ func TestActiveIgnoresTTLDeletionLag(t *testing.T) {
 		t.Fatal("an expired but not-yet-swept item must read as an inactive session")
 	}
 }
+
+func TestLinkUserIDResolvesAndNeverExpires(t *testing.T) {
+	s, tbl := newStore(t)
+	ctx := context.Background()
+
+	if got, err := s.PhoneForUserID(ctx, "BR.1"); err != nil || got != "" {
+		t.Fatalf("unknown BSUID = %q (err %v), want empty", got, err)
+	}
+	if err := s.LinkUserID(ctx, "BR.1", "5511999"); err != nil {
+		t.Fatalf("link: %v", err)
+	}
+	if got, err := s.PhoneForUserID(ctx, "BR.1"); err != nil || got != "5511999" {
+		t.Fatalf("resolved = %q (err %v), want the linked phone", got, err)
+	}
+	// A number change arrives as a message carrying both IDs again.
+	if err := s.LinkUserID(ctx, "BR.1", "5511888"); err != nil {
+		t.Fatalf("relink: %v", err)
+	}
+	if got, _ := s.PhoneForUserID(ctx, "BR.1"); got != "5511888" {
+		t.Fatalf("resolved = %q after a number change, want the new phone", got)
+	}
+	// The link is needed exactly when nothing can refresh it, so it must not
+	// carry the TTL attribute DynamoDB deletes by.
+	for _, item := range tbl.Items() {
+		if _, ttl := item["ExpiresAt"]; ttl {
+			t.Fatalf("link item %v carries ExpiresAt; it would be deleted by TTL", item)
+		}
+	}
+	// And it must not be mistaken for a session window of the phone.
+	if until, _ := s.ActiveUntil(ctx, "5511888"); !until.IsZero() {
+		t.Fatalf("linking opened a window until %v; only an inbound message does", until)
+	}
+}
