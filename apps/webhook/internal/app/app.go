@@ -63,7 +63,6 @@ type waMetadata struct {
 type waContact struct {
 	Profile waProfile `json:"profile"`
 	WaID    string    `json:"wa_id"`
-	UserID  string    `json:"user_id"`
 }
 
 type waProfile struct {
@@ -276,9 +275,14 @@ func FromWAWebhook(body []byte) ([]Request, error) {
 					log.Printf("ignoring unsupported whatsapp message type=%s message_id=%s", msg.Type, msg.ID)
 					continue
 				}
-				userID := msg.FromUserID
+				// The phone stays the identity whenever Meta sends it: the
+				// conversation history, the long-term memory, the FIFO group and
+				// the customer-service window the notifier checks against the
+				// Cognito phone are all keyed by it. The business-scoped user ID
+				// is only a fallback for senders whose number Meta omits.
+				userID := msg.From
 				if userID == "" {
-					userID = msg.From
+					userID = msg.FromUserID
 				}
 				reqs = append(reqs, Request{
 					UserID:        userID,

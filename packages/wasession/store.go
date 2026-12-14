@@ -35,7 +35,9 @@ const dedupKeyPrefix = "MSGID#"
 // when the dedup half changed.
 type Store interface {
 	// RecordInbound marks that phone messaged us at `at`; the session is then
-	// active until at+Window.
+	// active until at+Window. The webhook passes the sender's phone whenever
+	// Meta sends one; a sender with no number is recorded under the
+	// business-scoped user ID, which no notifier recipient matches yet.
 	RecordInbound(ctx context.Context, phone string, at time.Time) error
 	// Active reports whether phone's session is still open as of `now`.
 	Active(ctx context.Context, phone string, now time.Time) (bool, error)
