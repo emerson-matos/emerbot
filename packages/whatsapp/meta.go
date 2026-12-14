@@ -10,11 +10,12 @@ import (
 	"slices"
 )
 
-const whatsappBaseURL = "https://graph.facebook.com/v25.0"
+const whatsappBaseURL = "https://graph.facebook.com/v27.0"
 
 type metaReplyPayload struct {
 	MessagingProduct string       `json:"messaging_product"`
-	To               string       `json:"to"`
+	To               string       `json:"to,omitempty"`
+	Recipient        string       `json:"recipient,omitempty"`
 	Text             metaTextBody `json:"text"`
 	Context          metaContext  `json:"context"`
 }
@@ -24,7 +25,8 @@ type metaReplyPayload struct {
 // leaner shape instead of metaReplyPayload.
 type metaTextPayload struct {
 	MessagingProduct string       `json:"messaging_product"`
-	To               string       `json:"to"`
+	To               string       `json:"to,omitempty"`
+	Recipient        string       `json:"recipient,omitempty"`
 	Text             metaTextBody `json:"text"`
 }
 
@@ -72,9 +74,11 @@ func (c *MetaClient) MarkAsRead(ctx context.Context, phoneNumberID, messageID st
 }
 
 func (c *MetaClient) SendReply(ctx context.Context, phoneNumberID, to, messageBody, replyToMessageID string) error {
+	phone, recipient := metaRecipient(to)
 	payload := metaReplyPayload{
 		MessagingProduct: "whatsapp",
-		To:               to,
+		To:               phone,
+		Recipient:        recipient,
 		Text:             metaTextBody{Body: messageBody},
 		Context:          metaContext{MessageID: replyToMessageID},
 	}
@@ -87,9 +91,11 @@ func (c *MetaClient) SendReply(ctx context.Context, phoneNumberID, to, messageBo
 }
 
 func (c *MetaClient) SendText(ctx context.Context, phoneNumberID, to, messageBody string) error {
+	phone, recipient := metaRecipient(to)
 	payload := metaTextPayload{
 		MessagingProduct: "whatsapp",
-		To:               to,
+		To:               phone,
+		Recipient:        recipient,
 		Text:             metaTextBody{Body: messageBody},
 	}
 
@@ -98,6 +104,16 @@ func (c *MetaClient) SendText(ctx context.Context, phoneNumberID, to, messageBod
 		return fmt.Errorf("meta send text: %w", err)
 	}
 	return nil
+}
+
+// metaRecipient chooses the Cloud API field for a phone number or a
+// business-scoped user ID. BSUIDs begin with a two-letter country code and a
+// period (parent BSUIDs add "ENT" after that prefix).
+func metaRecipient(id string) (phone, recipient string) {
+	if len(id) > 3 && id[0] >= 'A' && id[0] <= 'Z' && id[1] >= 'A' && id[1] <= 'Z' && id[2] == '.' {
+		return "", id
+	}
+	return id, ""
 }
 
 func (c *MetaClient) postJSON(ctx context.Context, phoneNumberID string, payload any, expectedStatus ...int) ([]byte, error) {

@@ -63,6 +63,7 @@ type waMetadata struct {
 type waContact struct {
 	Profile waProfile `json:"profile"`
 	WaID    string    `json:"wa_id"`
+	UserID  string    `json:"user_id"`
 }
 
 type waProfile struct {
@@ -70,11 +71,12 @@ type waProfile struct {
 }
 
 type waMessage struct {
-	From      string     `json:"from"`
-	ID        string     `json:"id"`
-	Timestamp string     `json:"timestamp"`
-	Type      string     `json:"type"`
-	Text      waTextBody `json:"text"`
+	From       string     `json:"from"`
+	FromUserID string     `json:"from_user_id"`
+	ID         string     `json:"id"`
+	Timestamp  string     `json:"timestamp"`
+	Type       string     `json:"type"`
+	Text       waTextBody `json:"text"`
 }
 
 type waTextBody struct {
@@ -274,8 +276,12 @@ func FromWAWebhook(body []byte) ([]Request, error) {
 					log.Printf("ignoring unsupported whatsapp message type=%s message_id=%s", msg.Type, msg.ID)
 					continue
 				}
+				userID := msg.FromUserID
+				if userID == "" {
+					userID = msg.From
+				}
 				reqs = append(reqs, Request{
-					UserID:        msg.From,
+					UserID:        userID,
 					MessageID:     msg.ID,
 					PhoneNumberID: val.Metadata.PhoneNumberID,
 					Text:          msg.Text.Body,
