@@ -70,6 +70,26 @@ func TestMetaClientSendReplyAcceptsCreated(t *testing.T) {
 	}
 }
 
+func TestMetaClientSendReplyUsesRecipientForBSUID(t *testing.T) {
+	t.Parallel()
+
+	transport := &captureTransport{
+		responseStatus: http.StatusOK,
+		responseBody:   `{"messages":[{"id":"wamid.1"}]}`,
+	}
+	client := NewMetaClientWithClient("token", &http.Client{Transport: transport})
+
+	if err := client.SendReply(context.Background(), "phone-1", "US.13491208655302741918", "oi", "msg-1"); err != nil {
+		t.Fatalf("SendReply returned error: %v", err)
+	}
+	if !strings.Contains(transport.body, `"recipient":"US.13491208655302741918"`) {
+		t.Fatalf("expected BSUID recipient field, got %s", transport.body)
+	}
+	if strings.Contains(transport.body, `"to":`) {
+		t.Fatalf("BSUID request must omit phone-number to field, got %s", transport.body)
+	}
+}
+
 func TestMetaClientSendReplyReturnsMetaResponseBodyOnError(t *testing.T) {
 	t.Parallel()
 

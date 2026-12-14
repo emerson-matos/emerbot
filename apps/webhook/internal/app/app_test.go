@@ -83,6 +83,38 @@ func TestHandleWebhookHTTPProcessesBatchedMessages(t *testing.T) {
 	}
 }
 
+func TestFromWAWebhookPrefersBSUIDWhenPhoneNumberIsPresent(t *testing.T) {
+	t.Parallel()
+
+	body := []byte(`{"entry":[{"changes":[{"value":{"metadata":{"phone_number_id":"business-phone"},"contacts":[{"user_id":"US.13491208655302741918"}],"messages":[{"from":"16315551181","from_user_id":"US.13491208655302741918","id":"wamid.1","timestamp":"1504902988","type":"text","text":{"body":"hello"}}]}}]}]}`)
+	reqs, err := FromWAWebhook(body)
+	if err != nil {
+		t.Fatalf("FromWAWebhook returned error: %v", err)
+	}
+	if len(reqs) != 1 {
+		t.Fatalf("got %d requests, want 1", len(reqs))
+	}
+	if reqs[0].UserID != "US.13491208655302741918" {
+		t.Fatalf("user ID = %q, want the BSUID", reqs[0].UserID)
+	}
+}
+
+func TestFromWAWebhookUsesBSUIDWhenPhoneNumberIsOmitted(t *testing.T) {
+	t.Parallel()
+
+	body := []byte(`{"entry":[{"changes":[{"value":{"metadata":{"phone_number_id":"business-phone"},"contacts":[{"profile":{"name":"test user name","username":"@testusername"},"user_id":"US.13491208655302741918"}],"messages":[{"id":"wamid.1","timestamp":"1504902988","from_user_id":"US.13491208655302741918","type":"text","text":{"body":"hello"}}]}}]}]}`)
+	reqs, err := FromWAWebhook(body)
+	if err != nil {
+		t.Fatalf("FromWAWebhook returned error: %v", err)
+	}
+	if len(reqs) != 1 {
+		t.Fatalf("got %d requests, want 1", len(reqs))
+	}
+	if reqs[0].UserID != "US.13491208655302741918" {
+		t.Fatalf("user ID = %q, want the BSUID", reqs[0].UserID)
+	}
+}
+
 func TestHandleLambdaRejectsInvalidSignature(t *testing.T) {
 	t.Parallel()
 
