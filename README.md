@@ -21,6 +21,7 @@ Assistente IA via WhatsApp + painel financeiro para farmácia, construído para 
 │   ├── notifier           # Lambda agendada: resumo diário + contas do dia
 │   ├── payment-importer   # Lambda de import de adquirentes (S3 → DynamoDB)
 │   ├── web                # Frontend React + shadcn/ui
+│   ├── worker             # Processa mensagens recebidas pela fila SQS
 │   └── webhook            # Handler Lambda do WhatsApp
 ├── cenarios               # Extratos EDI do PagBank gravados (fixtures)
 ├── docs
@@ -48,10 +49,15 @@ Assistente IA via WhatsApp + painel financeiro para farmácia, construído para 
 ## WhatsApp
 
 ```text
-WhatsApp -> API Gateway -> Lambda Webhook -> Orchestrator -> Agente (Gemini)
-                                                         |-> Histórico da conversa
-                                                         |-> Finance tools
+WhatsApp -> API Gateway -> Webhook -> SQS FIFO -> Worker -> Orchestrator -> Agente
+                                                                       |-> Histórico
+                                                                       |-> Finance tools
 ```
+
+O webhook valida e normaliza a mensagem, enfileira e responde à Meta. O worker
+processa a conversa, chama o agente e envia a resposta. No ambiente local, o
+webhook pode executar o turno inline para o `make demo`. Veja o fluxo completo
+em [`docs/architecture.md`](docs/architecture.md#o-caminho-de-uma-mensagem).
 
 ## Farmácia Financeira (PoC local)
 
@@ -142,11 +148,12 @@ make demo        # up + seed + mensagem de boas-vindas
 
 Deploy via OpenTofu em `infra/opentofu/environments/dev/`. Provisiona:
 
-- Lambda (webhook + dashboard API + notifier)
-- API Gateway HTTP (rotas explícitas + `/{proxy+}`)
-- DynamoDB (single-table: entries, goals, categories, users, tokens)
-- segredos (webhook secret, Gemini key, Meta token) como env vars da Lambda, injetadas via `TF_VAR_*`
-- Cloudflare DNS (CNAME apontando pro API Gateway)
+- cinco Lambdas: webhook, worker, dashboard API, notifier e payment importer
+- API Gateway HTTP, SQS FIFO com DLQ, EventBridge e bucket S3 para imports
+- três tabelas DynamoDB: `financial-entries`, `conversations` e `whatsapp-sessions`
+- Cognito para autenticação do dashboard
+- segredos como env vars das Lambdas, injetadas via `TF_VAR_*`
+- Cloudflare DNS e Cloudflare Pages para o dashboard
 
 O DNS tem `lifecycle.ignore_changes` no content para não ser alterado acidentalmente se o gateway mudar.
 

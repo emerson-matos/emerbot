@@ -31,6 +31,7 @@ GO_SOURCES := $(shell find apps packages -name '*.go' ! -name '*_test.go') go.mo
 .PHONY: build test fmt fmt-check print-gofumpt-version lint \
         run-webhook run-api run-cli run-lambda \
         up down up-infra \
+        cleanup \
         logs-webhook logs-api \
         seed seed-fiado seed-payments import-pagbank demo demo-ollama \
         web-dev \
