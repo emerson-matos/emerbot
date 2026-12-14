@@ -38,10 +38,11 @@ func (a *App) HandleWebhookHTTP(ctx context.Context, req WebhookHTTPRequest) (We
 			return httpJSONResponse(http.StatusUnauthorized, map[string]string{"error": "invalid signature"})
 		}
 
-		messages, err := FromWAWebhook(req.Body)
+		batch, err := ParseWAWebhook(req.Body)
 		if err != nil {
 			return httpJSONResponse(http.StatusBadRequest, map[string]string{"error": "invalid json"})
 		}
+		messages := batch.Messages
 
 		// Enqueue every batched message and answer Meta with a single status.
 		// 200 for success and for permanent (4xx) errors — a malformed message
@@ -54,6 +55,16 @@ func (a *App) HandleWebhookHTTP(ctx context.Context, req WebhookHTTPRequest) (We
 		// FIFO dedup id, and past that window the worker's mark in DynamoDB is
 		// what keeps one message from being answered twice (ADR-029).
 		retryStatus := 0
+		// BSUID changes first: a message in the same batch from the new BSUID
+		// must already resolve to the person's phone.
+		for _, change := range batch.IdentityChanges {
+			if status, herr := a.HandleIdentityChange(ctx, change); herr != nil {
+				log.Printf("handling whatsapp %s: %v", change.Type, herr)
+				if status >= http.StatusInternalServerError {
+					retryStatus = status
+				}
+			}
+		}
 		for i := range messages {
 			if status, herr := a.Handle(ctx, messages[i]); herr != nil {
 				log.Printf("handling webhook message %s: %v", messages[i].MessageID, herr)

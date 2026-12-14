@@ -2,6 +2,8 @@ package wainbound
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -75,11 +77,27 @@ func (p *SQSPublisher) Publish(ctx context.Context, env Envelope) error {
 	_, err = p.client.SendMessage(ctx, &sqs.SendMessageInput{
 		QueueUrl:               aws.String(p.queueURL),
 		MessageBody:            aws.String(string(body)),
-		MessageGroupId:         aws.String(env.Message.UserID),
+		MessageGroupId:         aws.String(groupID(env.Message.UserID)),
 		MessageDeduplicationId: aws.String(env.Message.MessageID),
 	})
 	if err != nil {
 		return fmt.Errorf("wainbound: send message %s: %w", env.Message.MessageID, err)
 	}
 	return nil
+}
+
+// maxGroupIDLen is SQS's limit on MessageGroupId.
+const maxGroupIDLen = 128
+
+// groupID is the sender as a MessageGroupId. A phone always fits, but a BSUID
+// is a two-letter country code, a period and up to 128 alphanumerics (Meta's
+// own limit), so one that travels as itself can run past SQS's 128 and be
+// refused — a 500 Meta would then retry for days. Past the limit the group is a
+// hash of the ID: still one group per sender, which is all ordering needs.
+func groupID(userID string) string {
+	if len(userID) <= maxGroupIDLen {
+		return userID
+	}
+	sum := sha256.Sum256([]byte(userID))
+	return "sha256:" + hex.EncodeToString(sum[:])
 }

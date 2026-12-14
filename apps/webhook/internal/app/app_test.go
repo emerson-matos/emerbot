@@ -620,3 +620,101 @@ func testImageWebhook() string {
 	  }]
 	}`
 }
+
+// The payload Meta documents for a BSUID that changed with no phone to share.
+const bsuidChangeThenMessage = `{"entry":[{"changes":[{"value":{"metadata":{"phone_number_id":"business-phone"},"messages":[` +
+	`{"id":"wamid.sys","timestamp":"1504902988","type":"system","system":{"body":"User changed from BR.OLD to BR.NEW","user_id":"BR.NEW","previous_user_id":"BR.OLD","type":"user_changed_user_id"}},` +
+	`{"id":"wamid.2","timestamp":"1504902990","from_user_id":"BR.NEW","type":"text","text":{"body":"ainda sou eu"}}` +
+	`]},"field":"messages"}]}]}`
+
+func TestParseWAWebhookReadsBSUIDChanges(t *testing.T) {
+	t.Parallel()
+
+	batch, err := ParseWAWebhook([]byte(bsuidChangeThenMessage))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(batch.IdentityChanges) != 1 {
+		t.Fatalf("got %d identity changes, want 1", len(batch.IdentityChanges))
+	}
+	c := batch.IdentityChanges[0]
+	if c.Type != "user_changed_user_id" || c.UserID != "BR.NEW" || c.PreviousUserID != "BR.OLD" || c.Phone != "" {
+		t.Fatalf("change = %+v", c)
+	}
+	if len(batch.Messages) != 1 || batch.Messages[0].BSUID != "BR.NEW" {
+		t.Fatalf("messages = %+v, want only the text message", batch.Messages)
+	}
+}
+
+func TestHandleWebhookHTTPCarriesTheLinkAcrossABSUIDChange(t *testing.T) {
+	t.Parallel()
+
+	queue := &fakePublisher{}
+	sessions := wasession.NewInMemoryStore()
+	app := New(queue, &fakeWhatsAppClient{}, "secret", "verify", sessions)
+	ctx := context.Background()
+	if err := sessions.LinkUserID(ctx, "BR.OLD", "5511999999999"); err != nil {
+		t.Fatal(err)
+	}
+
+	body := []byte(bsuidChangeThenMessage)
+	resp, err := app.HandleWebhookHTTP(ctx, WebhookHTTPRequest{
+		Method: http.MethodPost,
+		Header: map[string]string{"X-Hub-Signature-256": signBytes(body, app.secret)},
+		Body:   body,
+	})
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("status %d, err %v", resp.StatusCode, err)
+	}
+	if got, _ := sessions.PhoneForUserID(ctx, "BR.NEW"); got != "5511999999999" {
+		t.Fatalf("new BSUID links to %q, want the phone the old one had", got)
+	}
+	// The message after the change, in the same batch, is the same person.
+	if len(queue.published) != 1 || queue.published[0].Message.UserID != "5511999999999" {
+		t.Fatalf("published %+v, want the message under the phone", queue.published)
+	}
+}
+
+func TestHandleIdentityChangeUsesThePhoneMetaShares(t *testing.T) {
+	t.Parallel()
+
+	sessions := wasession.NewInMemoryStore()
+	app := New(&fakePublisher{}, &fakeWhatsAppClient{}, "secret", "verify", sessions)
+	ctx := context.Background()
+
+	// user_changed_number: a new phone and a regenerated BSUID.
+	status, err := app.HandleIdentityChange(ctx, IdentityChange{Type: "user_changed_number", Phone: "5511888888888", UserID: "BR.NEW", PreviousUserID: "BR.OLD"})
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("status %d, err %v", status, err)
+	}
+	if got, _ := sessions.PhoneForUserID(ctx, "BR.NEW"); got != "5511888888888" {
+		t.Fatalf("new BSUID links to %q, want the new phone", got)
+	}
+}
+
+func TestHandleIdentityChangeWithNothingToCarry(t *testing.T) {
+	t.Parallel()
+
+	sessions := wasession.NewInMemoryStore()
+	app := New(&fakePublisher{}, &fakeWhatsAppClient{}, "secret", "verify", sessions)
+	ctx := context.Background()
+
+	status, err := app.HandleIdentityChange(ctx, IdentityChange{Type: "user_changed_user_id", UserID: "BR.NEW", PreviousUserID: "BR.UNKNOWN"})
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("status %d, err %v; an unknown previous BSUID is not an error", status, err)
+	}
+	if got, _ := sessions.PhoneForUserID(ctx, "BR.NEW"); got != "" {
+		t.Fatalf("linked %q out of nothing", got)
+	}
+}
+
+func TestHandleIdentityChangeRetriesWhenTheLookupFails(t *testing.T) {
+	t.Parallel()
+
+	app := New(&fakePublisher{}, &fakeWhatsAppClient{}, "secret", "verify", failingLinks{wasession.NewInMemoryStore()})
+
+	status, err := app.HandleIdentityChange(context.Background(), IdentityChange{Type: "user_changed_user_id", UserID: "BR.NEW", PreviousUserID: "BR.OLD"})
+	if err == nil || status != http.StatusInternalServerError {
+		t.Fatalf("status %d, err %v; want a 500, since nothing later can repair the link", status, err)
+	}
+}
