@@ -143,8 +143,9 @@ data "aws_iam_policy_document" "deploy_trust" {
 # policy attached below is deliberately NOT protected: rewriting it in place is
 # the routine change this config exists to make.
 resource "aws_iam_role" "deploy" {
-  name               = var.deploy_role_name
-  assume_role_policy = data.aws_iam_policy_document.deploy_trust.json
+  name                 = var.deploy_role_name
+  assume_role_policy   = data.aws_iam_policy_document.deploy_trust.json
+  max_session_duration = 7200
 
   lifecycle {
     prevent_destroy = true
