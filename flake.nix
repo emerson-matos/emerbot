@@ -36,7 +36,7 @@
             opencode
             claude-code
             opentofu
-            typescript-go
+            typescript
             zip
           ];
 
