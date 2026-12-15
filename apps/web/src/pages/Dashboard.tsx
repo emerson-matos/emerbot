@@ -20,25 +20,37 @@ import { currentMonthRange } from '@/lib/period'
 import { projectionBasisNote, projectionTone } from '@/lib/projection'
 import type { YearMonth } from '@/api/types'
 
-function ExpenseTotal() {
-  const currentMonth = currentMonthKey()
-  const summaryQuery = useMonthlySummary(currentMonth)
-  const summary = summaryQuery.data ?? null
+// What has actually left the account this month, with what is still booked
+// for later in it on the line below — the same pair the Analysis page shows and
+// the bot reads (kpis.despesa / kpis.despesaAgendada).
+//
+// It used to be summary.TotalExpense, the whole month's bills: the month's rent
+// is booked on the 1st, so on the 3rd this card reported it as spent while the
+// "Maiores Gastos" card below it, the Analysis page and the bot did not. A
+// commitment is not a spend; whether there is money for it is the runway's
+// question (ADR-022).
+export function ExpenseTotal() {
+  const analysisQuery = useMonthlyAnalysis(currentMonthKey() as YearMonth)
+  const kpis = analysisQuery.data?.kpis
 
   return (
     <KpiCard
       tone="negative"
-      isLoading={summaryQuery.isLoading}
-      isError={summaryQuery.isError}
+      isLoading={analysisQuery.isLoading}
+      isError={analysisQuery.isError}
       errorMessage="Erro ao carregar despesas"
       className="min-h-26"
     >
       <KpiCardContent icon={TrendingDown} tone="negative">
         <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Total Despesas</p>
         <p className="mt-1 text-2xl font-semibold tabular-nums" style={{ color: toneVar.negative }}>
-          {formatBRL(summary?.TotalExpense ?? 0)}
+          {formatBRL(kpis?.despesa ?? 0)}
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">Este mês</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {kpis && kpis.despesaAgendada > 0
+            ? `Até hoje · + ${formatBRL(kpis.despesaAgendada)} a vencer`
+            : 'Até hoje'}
+        </p>
       </KpiCardContent>
     </KpiCard>
   )

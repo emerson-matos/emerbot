@@ -7,9 +7,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const useMonthlyAnalysis = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/useMonthlyAnalysis", () => ({ useMonthlyAnalysis }));
 vi.mock("../hooks/useMonthlyAnalysis", () => ({ useMonthlyAnalysis }));
+// Dashboard's other cards still read these; ExpenseTotal must not.
+vi.mock("../api/queries", () => ({
+  useMonthlySummary: vi.fn(() => ({ isLoading: false, isError: false, data: null })),
+  useEntries: vi.fn(() => ({ isLoading: false, isError: false, data: { entries: [] } })),
+  useMarkPaidMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useDeleteEntryMutation: vi.fn(() => ({ mutate: vi.fn() })),
+}));
 
 import MonthlyExpent from "./MonthlyExpent";
 import WorstMonth from "./WorstMonth";
+import { ExpenseTotal } from "./Dashboard";
 
 function analysis(overrides: Record<string, unknown>) {
   return {
@@ -91,5 +99,28 @@ describe("WorstMonth", () => {
     const text = render(<WorstMonth />).container.textContent ?? "";
 
     expect(text).toContain("sem dados por enquanto");
+  });
+});
+
+describe("ExpenseTotal", () => {
+  it("shows what has left the account, with what is booked beside it", () => {
+    // The month's bills are booked on the 1st: R$ 200,00 spent so far, R$
+    // 16.000,00 still to come. The card used to read R$ 16.200,00.
+    useMonthlyAnalysis.mockReturnValue(analysis({ kpis: { despesa: 20000, despesaAgendada: 1600000 } }));
+
+    const text = render(<ExpenseTotal />).container.textContent ?? "";
+
+    expect(text).toMatch(/R\$\s?200,00/);
+    expect(text).not.toMatch(/16\.200,00/);
+    expect(text).toMatch(/\+ R\$\s?16\.000,00 a vencer/);
+  });
+
+  it("drops the booked line when nothing is booked", () => {
+    useMonthlyAnalysis.mockReturnValue(analysis({ kpis: { despesa: 20000, despesaAgendada: 0 } }));
+
+    const text = render(<ExpenseTotal />).container.textContent ?? "";
+
+    expect(text).toContain("Até hoje");
+    expect(text).not.toContain("a vencer");
   });
 });
