@@ -177,21 +177,18 @@ function CashInTotal() {
 }
 
 function Receivables() {
-  const { month: currentMonth, firstDay, lastDay } = currentMonthRange()
+  const { month: currentMonth } = currentMonthRange()
 
-  const summaryQuery = useMonthlySummary(currentMonth)
-  const entriesQuery = useEntries(firstDay, lastDay)
-  const entries = entriesQuery.data?.entries ?? []
-
-  const totalReceivable = entries
-    .filter(e => e.Type === 'income' && e.PaymentStatus === 'pending')
-    .reduce((sum, e) => sum + e.Amount, 0)
+  // The backend's sum (kpis.aReceber), not one made here from the entries
+  // list: the panel and the bot read one analysis, so they cannot disagree.
+  const analysisQuery = useMonthlyAnalysis(currentMonth as YearMonth)
+  const totalReceivable = analysisQuery.data?.kpis.aReceber ?? 0
 
   return (
     <KpiCard
       tone="info"
-      isLoading={summaryQuery.isLoading || entriesQuery.isLoading}
-      isError={summaryQuery.isError || entriesQuery.isError}
+      isLoading={analysisQuery.isLoading}
+      isError={analysisQuery.isError}
       errorMessage="Erro ao carregar recebíveis"
       className="min-h-26"
     >

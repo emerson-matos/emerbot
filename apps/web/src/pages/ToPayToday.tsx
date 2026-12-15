@@ -12,6 +12,12 @@ export default function ToPayToday() {
   const entriesQuery = useEntries(today, today)
   const markPaid = useMarkPaidMutation()
 
+  // The one card on this page that still reads the entries list, on purpose:
+  // it is a task list as much as a total — the Pagar button settles these very
+  // entries — so the total has to be the sum of the rows it acts on, not a
+  // second figure that could disagree with them. The rule matches the digest's
+  // (notifications.DueToday): pending expenses whose effective date is today,
+  // which is the basis GET /entries?from&to ranges over.
   const entries = entriesQuery.data?.entries ?? []
   const pendingToday = entries.filter(e => e.Type === 'expense' && e.PaymentStatus === 'pending')
   const payableToday = pendingToday.reduce((sum, e) => sum + e.Amount, 0)

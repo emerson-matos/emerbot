@@ -68,6 +68,7 @@ func buildHistory(months []string, summaries []*pkgfinance.MonthlySummary, goals
 		if i < len(summaries) && summaries[i] != nil {
 			snapshot.Revenue = summaries[i].TotalRevenue
 			snapshot.Expense = summaries[i].TotalExpense
+			snapshot.Balance = summaries[i].ExpectedBalance
 		}
 		if i < len(goals) && goals[i] != nil {
 			revenue, expense := goals[i].RevenueTarget, goals[i].ExpenseTarget
@@ -77,6 +78,25 @@ func buildHistory(months []string, summaries []*pkgfinance.MonthlySummary, goals
 		out = append(out, snapshot)
 	}
 	return out
+}
+
+// worstMonth picks the lowest-Balance month of history, among the months
+// before the last one (the analysed month, see Analysis.WorstMonth) that have a
+// summary at all — a month with no data is a hole in the window, not a month
+// that broke even. Ties go to the older month, so the card does not flip on
+// equal figures.
+func worstMonth(history []MonthlySnapshot, summaries []*pkgfinance.MonthlySummary) *MonthlySnapshot {
+	var worst *MonthlySnapshot
+	for i := 0; i < len(history)-1; i++ {
+		if i >= len(summaries) || summaries[i] == nil {
+			continue
+		}
+		if worst == nil || history[i].Balance < worst.Balance {
+			m := history[i]
+			worst = &m
+		}
+	}
+	return worst
 }
 
 // daysInMonth returns the number of days in the calendar month t falls in.
