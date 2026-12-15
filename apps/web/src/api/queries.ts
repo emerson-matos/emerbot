@@ -72,13 +72,6 @@ export function useMonthlyTrend(months: string[]) {
   });
 }
 
-export function useCategorySummary(from?: string, to?: string) {
-  return useQuery({
-    queryKey: queryKeys.summaryCategories(from, to),
-    queryFn: () => api.summary.categories(from, to),
-  });
-}
-
 export function useCashFlow(month: string) {
   return useQuery({
     queryKey: queryKeys.cashflow(month),

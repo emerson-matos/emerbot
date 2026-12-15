@@ -341,3 +341,43 @@ func TestKPIsCountToday(t *testing.T) {
 		t.Errorf("closed month KPIs = %+v, want the whole month and nothing pending", closed.KPIs)
 	}
 }
+
+// A receber is owed money whose effective date falls in the month, paid or not
+// yet due alike — and nothing else: a settled sale is not owed, and a
+// receivable due next month belongs to next month's card.
+func TestAReceberIsThePendingInflowOfTheMonth(t *testing.T) {
+	ctx := context.Background()
+	store := pkgfinance.NewInMemoryStore()
+
+	pendingIn := func(date, due string, amount int64) domain.FinancialEntry {
+		e := sale(t, date, amount)
+		e.Category = "repasse_convenio"
+		e.Origin = ""
+		e.PaymentStatus = domain.PaymentStatusPending
+		d := day(t, due)
+		e.DueDate = &d
+		return e
+	}
+	// seed marks everything paid, which is the point of a receivable not to be.
+	seed(t, store, sale(t, "2026-08-01", 70000), expense(t, "2026-08-05", "aluguel", 500000))
+	for i, e := range []domain.FinancialEntry{
+		pendingIn("2026-08-01", "2026-08-02", 15000), // overdue, still owed
+		pendingIn("2026-08-02", "2026-08-20", 25000), // due later this month
+		pendingIn("2026-08-02", "2026-09-05", 99000), // next month's
+	} {
+		e.UserID = "u1"
+		e.EntryID = domain.EntryID(string(rune('p' + i)))
+		e.Source = domain.SourceManual
+		if err := store.SaveEntry(ctx, e); err != nil {
+			t.Fatalf("save pending %d: %v", i, err)
+		}
+	}
+
+	got, err := Assemble(ctx, store, "u1", "2026-08", at12(t, "2026-08-03"))
+	if err != nil {
+		t.Fatalf("Assemble: %v", err)
+	}
+	if want := int64(40000); got.KPIs.AReceber != want {
+		t.Errorf("AReceber = %d, want the month's pending inflow (%d)", got.KPIs.AReceber, want)
+	}
+}

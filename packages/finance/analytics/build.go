@@ -144,6 +144,7 @@ func Build(in Input) Analysis {
 		// it has left yet — but it is a commitment, not a spend, and it must not
 		// be added to one or subtracted inside a result.
 		DespesaAgendada: currentSummary.TotalExpense - sofar.expense,
+		AReceber:        pendingInflow(in.Entries),
 	}
 
 	var revenueTarget int64
@@ -177,6 +178,7 @@ func Build(in Input) Analysis {
 	// curve carries the whole month's bills from the 1st and none of its sales,
 	// so left alone it reports a balance going negative within days every time a
 	// month opens.
+	history := buildHistory(months, in.Summaries, in.Goals)
 	cashPosition := buildCashPosition(in.CashFlowPoints, cashInRates(in.WindowEntries, windowFrom, windowTo), in.Now)
 
 	return Analysis{
@@ -200,7 +202,8 @@ func Build(in Input) Analysis {
 		RevenueComposition: revenueComposition(in.RevenueEntries, in.CategoryLabels),
 		Goals:              goals,
 		Projection:         projection,
-		History:            buildHistory(months, in.Summaries, in.Goals),
+		History:            history,
+		WorstMonth:         worstMonth(history, in.Summaries),
 		CashPosition:       cashPosition,
 		Recommendations:    buildRecommendations(week, projection, trends, cashPosition, compared),
 	}
@@ -326,4 +329,15 @@ func at[T any](s []*T, i int) *T {
 		return nil
 	}
 	return s[i]
+}
+
+// pendingInflow totals the inflows still waiting to be received among entries.
+func pendingInflow(entries []domain.FinancialEntry) int64 {
+	var total int64
+	for _, e := range entries {
+		if e.Type == domain.EntryTypeIncome && e.PaymentStatus == domain.PaymentStatusPending {
+			total += e.Amount
+		}
+	}
+	return total
 }

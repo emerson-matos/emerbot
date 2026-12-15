@@ -248,6 +248,12 @@ type MonthlySnapshot struct {
 	RevenueTarget *int64 `json:"revenueTarget"`
 	Expense       int64  `json:"expense"`
 	ExpenseTarget *int64 `json:"expenseTarget"`
+	// Balance is everything the month brought in minus everything it spent,
+	// both on the effective-date basis (MonthlySummary.ExpectedBalance). It is
+	// deliberately not Revenue - Expense: Revenue is faturamento, which leaves
+	// out loans and aportes, and a month's result is what happened to its
+	// cash, not to its sales.
+	Balance int64 `json:"balance"`
 }
 
 // WeekComparison measures this week's faturamento against last week's, and
@@ -865,6 +871,12 @@ type KPIs struct {
 	// seeing, but adding it to Despesa reported it as money gone, and
 	// subtracting it inside Resultado reported the month as lost on its 3rd day.
 	DespesaAgendada int64 `json:"despesaAgendada"`
+	// AReceber is every inflow still pending whose effective date falls in the
+	// month, whether that day has come or not — a receivable is money owed to
+	// the pharmacy, and owed money does not stop being owed on the day it was
+	// due. It is a sum the dashboard used to make in the browser from the
+	// entries list.
+	AReceber int64 `json:"aReceber"`
 
 	// There is deliberately no "days remaining" or "last month up to today"
 	// here. The first is Period.DaysRemaining, so the whole analysis counts the
@@ -1007,7 +1019,13 @@ type KPIs struct {
 // "nothing was sold this month". The dashboard serves the stored snapshot, so
 // without the bump a month of atacado and balcão would render as a month with
 // no sales in it — the exact reading the section was added to prevent.
-const SchemaVersion = 11
+//
+// 12: added kpis.aReceber, history[].balance and worstMonth, so the dashboard
+// stops totalling receivables and ranking months in the browser (issue #43).
+// Additions, but a v11 snapshot read into this struct says "R$ 0,00 a
+// receber" and a worst month with a balance of zero — both readable as real
+// figures, which is what this number exists to prevent.
+const SchemaVersion = 12
 
 // Analysis is the full picture of one month — the payload of
 // GET /analysis/monthly, and the input every consumer renders from.
@@ -1034,6 +1052,15 @@ type Analysis struct {
 	Goals              GoalProgress          `json:"goals"`
 	Projection         Projection            `json:"projection"`
 	History            []MonthlySnapshot     `json:"history"`
-	CashPosition       CashPosition          `json:"cashPosition"`
-	Recommendations    []Recommendation      `json:"recommendations"`
+	// WorstMonth is the history month with the lowest Balance among those
+	// before the analysed one that have any data. Nil when none has.
+	//
+	// The analysed month never competes. In progress, it carries every bill it
+	// has booked and only the sales made so far, so it "lost" to every closed
+	// month for most of its first weeks; the dashboard's card used to compare
+	// all three and said so (ADR-018). Closed, it is the month being looked at,
+	// not one of its precedents.
+	WorstMonth      *MonthlySnapshot `json:"worstMonth"`
+	CashPosition    CashPosition     `json:"cashPosition"`
+	Recommendations []Recommendation `json:"recommendations"`
 }

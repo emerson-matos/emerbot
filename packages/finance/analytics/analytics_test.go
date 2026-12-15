@@ -4240,3 +4240,57 @@ func TestUnavailableEstimateStillReportsHowManyDaysItHas(t *testing.T) {
 		t.Error("Observations = 0, want the days it did find")
 	}
 }
+
+func TestWorstMonthIsTheWorstClosedOne(t *testing.T) {
+	months := []string{"2026-05", "2026-06", "2026-07"}
+
+	t.Run("the month in progress never competes", func(t *testing.T) {
+		// July is the analysed month, early in it: every bill booked and few
+		// sales, so its balance is the lowest of the three by far.
+		summaries := []*pkgfinance.MonthlySummary{summary(5000, 3000), summary(4000, 3500), summary(100, 9000)}
+		history := buildHistory(months, summaries, nil)
+
+		got := worstMonth(history, summaries)
+		if got == nil || got.Month != "2026-06" || got.Balance != 500 {
+			t.Fatalf("worst = %+v, want June at 500 — the worst *closed* month", got)
+		}
+	})
+
+	t.Run("a month with no data is a hole, not a break-even", func(t *testing.T) {
+		summaries := []*pkgfinance.MonthlySummary{summary(1000, 1500), nil, summary(0, 0)}
+		history := buildHistory(months, summaries, nil)
+
+		got := worstMonth(history, summaries)
+		if got == nil || got.Month != "2026-05" || got.Balance != -500 {
+			t.Fatalf("worst = %+v, want May at -500, not the empty June at 0", got)
+		}
+	})
+
+	t.Run("no closed month with data", func(t *testing.T) {
+		summaries := []*pkgfinance.MonthlySummary{nil, nil, summary(100, 50)}
+		if got := worstMonth(buildHistory(months, summaries, nil), summaries); got != nil {
+			t.Fatalf("worst = %+v, want nil", got)
+		}
+	})
+
+	t.Run("a tie goes to the older month", func(t *testing.T) {
+		summaries := []*pkgfinance.MonthlySummary{summary(1000, 2000), summary(500, 1500), nil}
+		got := worstMonth(buildHistory(months, summaries, nil), summaries)
+		if got == nil || got.Month != "2026-05" {
+			t.Fatalf("worst = %+v, want May", got)
+		}
+	})
+}
+
+// Balance is the whole month's result, loans and aportes included — not
+// faturamento minus expense.
+func TestHistoryBalanceIsTheExpectedBalance(t *testing.T) {
+	s := summary(1000, 400)
+	s.TotalExpectedIn = 1600 // a loan arrived on top of the sales
+	s.ExpectedBalance = 1200
+
+	got := buildHistory([]string{"2026-07"}, []*pkgfinance.MonthlySummary{s}, nil)
+	if got[0].Balance != 1200 {
+		t.Fatalf("Balance = %d, want the expected balance 1200, not revenue - expense (600)", got[0].Balance)
+	}
+}

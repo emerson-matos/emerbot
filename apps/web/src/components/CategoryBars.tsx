@@ -2,24 +2,28 @@ import { PieChart } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatBRL } from '@/lib/format'
 import { categoricalPalette } from '@/lib/chart'
-import { categoryLabelMap } from '@/lib/categories'
 import { currentMonthRange } from '@/lib/period'
-import { useCategories, useCategorySummary } from '../api/queries'
+import { useMonthlyAnalysis } from '@/hooks/useMonthlyAnalysis'
+import type { YearMonth } from '@/api/types'
 import EmptyState from './EmptyState'
 
+/**
+ * The month's spending by category, off the same `expenseComposition` the
+ * "Maiores Gastos do Mês" card beside it lists. Both used to total the whole
+ * month's category summary; once that card moved to the analysis (issue #43),
+ * leaving this one on the summary would have put two different figures for
+ * the same category side by side — this one counting rent merely booked for
+ * later in the month as spent.
+ */
 export default function CategoryBars() {
-  const { firstDay, lastDay } = currentMonthRange()
+  const { month } = currentMonthRange()
+  const analysisQuery = useMonthlyAnalysis(month as YearMonth)
 
-  const categoriesQuery = useCategorySummary(firstDay, lastDay)
-  const categoryDefsQuery = useCategories()
-  const labels = categoryLabelMap(categoryDefsQuery.data ?? [])
+  // Already ordered heaviest first by the backend, and named from the user's
+  // own catalog.
+  const expenses = (analysisQuery.data?.expenseComposition ?? []).slice(0, 6)
 
-  const expenses = (categoriesQuery.data?.categories ?? [])
-    .filter(c => c.Type === 'expense')
-    .sort((a, b) => b.Total - a.Total)
-    .slice(0, 6)
-
-  const maxTotal = expenses[0]?.Total ?? 1
+  const maxTotal = expenses[0]?.amount || 1
 
   return (
     <Card>
@@ -35,16 +39,16 @@ export default function CategoryBars() {
         ) : (
           <div className="space-y-3">
             {expenses.map((cat, i) => (
-              <div key={cat.Category}>
+              <div key={cat.categoryId}>
                 <div className="mb-1 flex justify-between text-xs">
-                  <span className="capitalize">{labels[cat.Category] ?? cat.Category.replace(/_/g, ' ')}</span>
-                  <span className="font-medium tabular-nums">{formatBRL(cat.Total)}</span>
+                  <span>{cat.categoryName}</span>
+                  <span className="font-medium tabular-nums">{formatBRL(cat.amount)}</span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-muted">
                   <div
                     className="h-full rounded-full transition-[width] duration-500"
                     style={{
-                      width: `${Math.min(100, (cat.Total / maxTotal) * 100)}%`,
+                      width: `${Math.min(100, (cat.amount / maxTotal) * 100)}%`,
                       background: categoricalPalette[i % categoricalPalette.length],
                     }}
                   />

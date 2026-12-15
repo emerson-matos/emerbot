@@ -1,40 +1,29 @@
-import { format } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import { CalendarX } from 'lucide-react'
 import { formatBRL } from '@/lib/format'
 import { currentMonthKey } from '@/lib/entries'
 import KpiCard, { KpiCardContent } from '@/components/KpiCard'
-import { useMonthlyTrend } from '../api/queries'
+import { useMonthlyAnalysis } from '@/hooks/useMonthlyAnalysis'
+import type { YearMonth } from '@/api/types'
 
+/**
+ * The worst recent month, chosen by the backend (`analysis.worstMonth`).
+ *
+ * The card used to rank the last three months here, the current one included —
+ * and a month in progress has every bill booked and only part of its sales, so
+ * for most of its first weeks it "lost" to every closed month (ADR-018). Only
+ * closed months compete now.
+ */
 export default function WorstMonth() {
-  const [year, month] = currentMonthKey().split('-').map(Number)
-  const months3 = [-2, -1, 0].map(offset =>
-    format(new Date(year, month - 1 + offset, 1), 'yyyy-MM'),
-  )
-
-  const trendQueries = useMonthlyTrend(months3)
-  const isLoading = trendQueries.some(q => q.isLoading)
-  const isError = trendQueries.some(q => q.isError)
-
-  const monthlyData = trendQueries.every(q => q.isSuccess)
-    ? trendQueries.map((q, i) => ({
-      month: format(new Date(months3[i] + '-01'), 'MMMM', { locale: ptBR }),
-      income: q.data!.TotalExpectedIn,
-      expense: q.data!.TotalExpense,
-    }))
-    : []
-
-  const worstMonth = monthlyData.length === 3
-    ? monthlyData.reduce((prev, cur) =>
-      prev.income - prev.expense < cur.income - cur.expense ? prev : cur
-    )
-    : null
+  const analysisQuery = useMonthlyAnalysis(currentMonthKey() as YearMonth)
+  const worstMonth = analysisQuery.data?.worstMonth ?? null
 
   return (
     <KpiCard
       tone="negative"
-      isLoading={isLoading}
-      isError={isError}
+      isLoading={analysisQuery.isLoading}
+      isError={analysisQuery.isError}
       errorMessage="Erro ao carregar meses anteriores"
       className="min-h-26"
     >
@@ -43,9 +32,9 @@ export default function WorstMonth() {
         {worstMonth ? (
           <>
             <p className="mt-1 text-2xl font-semibold text-destructive tabular-nums">
-              {formatBRL(worstMonth.income - worstMonth.expense)}
+              {formatBRL(worstMonth.balance)}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground capitalize">{worstMonth.month}</p>
+            <p className="mt-1 text-xs text-muted-foreground capitalize">{format(parseISO(`${worstMonth.month}-01`), 'MMMM', { locale: ptBR })}</p>
           </>
         ) : (
           <p className="mt-1 text-xs text-muted-foreground">sem dados por enquanto</p>

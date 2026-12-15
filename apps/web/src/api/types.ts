@@ -326,6 +326,11 @@ export interface MonthlySnapshot {
   revenueTarget: number | null;
   expense: number;
   expenseTarget: number | null;
+  /**
+   * Everything the month brought in minus everything it spent, loans and
+   * aportes included — its result, not faturamento minus expense.
+   */
+  balance: number;
 }
 
 export interface WeekComparison {
@@ -760,6 +765,11 @@ export interface Analysis {
      * lost on its 3rd day.
      */
     despesaAgendada: number;
+    /**
+     * Inflows still pending whose effective date falls in the month, due or
+     * not yet — what the "A Receber" card shows.
+     */
+    aReceber: number;
     // No "days remaining" or "last month up to today" here: they are
     // `period.daysRemaining` and `trends.faturamento` (whose current/previous
     // are both months over the same finished days). They used to be derived a
@@ -786,6 +796,13 @@ export interface Analysis {
   goals: GoalProgress;
   projection: Projection;
   history: MonthlySnapshot[];
+  /**
+   * The lowest-balance month of `history` before the analysed one, among those
+   * with data. The analysed month never competes: in progress it carries every
+   * bill and only part of the sales, so it would "lose" every time (ADR-018).
+   * Null when no earlier month has data.
+   */
+  worstMonth: MonthlySnapshot | null;
   cashPosition: CashPosition;
   recommendations: Recommendation[];
 }
