@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+**`CLAUDE.md` is a symlink to `AGENTS.md`** — one file, so the two can never drift. Edit `AGENTS.md`. Never rewrite `CLAUDE.md` with a tool that replaces the file instead of writing through it (`sed -i`, `perl -i`, an editor's atomic save, `cp`/`mv` over it): that turns the link into a regular copy, and git shows it as `mode change 120000 => 100644 CLAUDE.md`. If a diff ever shows that line, restore the link (`git checkout origin/main -- CLAUDE.md`) and move the edit into `AGENTS.md`.
+
 ## What this is
 
 Emerbot: a WhatsApp AI assistant + financial dashboard ("Farmácia Financeira"), built serverless-first on AWS as a study project with a hard cost cap (~R$20/month). Go monorepo + React frontend, deployed as Lambdas behind API Gateway HTTP, DynamoDB for storage, DNS/SSL via Cloudflare, provisioned with **OpenTofu**. Docs and Tofu variable descriptions are in **Portuguese**; ADRs live in `docs/adr/`.
