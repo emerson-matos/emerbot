@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+**`CLAUDE.md` is a symlink to `AGENTS.md`** — one file, so the two can never drift. Edit `AGENTS.md`. Never rewrite `CLAUDE.md` with a tool that replaces the file instead of writing through it (`sed -i`, `perl -i`, an editor's atomic save, `cp`/`mv` over it): that turns the link into a regular copy, and git shows it as `mode change 120000 => 100644 CLAUDE.md`. If a diff ever shows that line, restore the link (`git checkout origin/main -- CLAUDE.md`) and move the edit into `AGENTS.md`.
+
 ## What this is
 
 Emerbot: a WhatsApp AI assistant + financial dashboard ("Farmácia Financeira"), built serverless-first on AWS as a study project with a hard cost cap (~R$20/month). Go monorepo + React frontend, deployed as Lambdas behind API Gateway HTTP, DynamoDB for storage, DNS/SSL via Cloudflare, provisioned with **OpenTofu**. Docs and Tofu variable descriptions are in **Portuguese**; ADRs live in `docs/adr/`.
@@ -21,7 +23,7 @@ Emerbot: a WhatsApp AI assistant + financial dashboard ("Farmácia Financeira"),
 
 ## Deploy / infra
 
-- `make build-lambdas` cross-compiles `GOOS=linux GOARCH=arm64` (reproducibly: `-trimpath`, `-buildvcs=false`, CGO off, zeroed zip mtime), names the binary `bootstrap`, zips it into `infra/opentofu/environments/dev/.lambdas/`. Lambdas run on `provided.al2023`/arm64.
+- `make build-lambdas` cross-compiles `GOOS=linux GOARCH=arm64` (reproducibly: `-trimpath`, `-buildvcs=false`, CGO off, zeroed zip mtime; `-ldflags="-s -w"` strips symbols and DWARF, ~30% smaller, panics still name their frames), names the binary `bootstrap`, zips it into `infra/opentofu/environments/dev/.lambdas/`. Lambdas run on `provided.al2023`/arm64.
 - `make tofu-plan` / `make tofu-apply` — depend on `build-lambdas` first and inject AWS creds via `aws configure export-credentials`. The zips list the Go sources as prerequisites, so they **rebuild automatically** whenever code changes — no need to `rm` them by hand anymore. Because the build is reproducible **on a given machine**, an unrelated rebuild that yields the same binary keeps `source_code_hash` stable, so Tofu only redeploys Lambdas whose code actually changed — a CI-to-CI property, which is what matters since deploys ship from there. A local break-glass apply rebuilds every zip differently (zip metadata, not the binary) and redeploys all five; see `docs/deploy.md`. `-buildvcs=false` is what makes that true: without it Go stamps the commit SHA (and a dirty-tree flag) into every binary, so all five Lambdas were redeployed on every apply regardless of what changed. (`make clean-lambdas` force-clears the zips if ever needed.)
 - Prod secrets (`GEMINI_API_KEY`, `META_GRAPH_API_TOKEN`, etc.) are injected as **plain Lambda env vars** by OpenTofu from `TF_VAR_*` (see `infra/modules/api_gateway_lambda`) — there is no Secrets Manager.
 - **Shipping**: deploys run from **GitHub Actions** (`.github/workflows/deploy.yml`) via **GitHub OIDC** (no stored AWS keys). PRs get a `tofu plan` comment; `apply` is a **manual button** (`workflow_dispatch`), never on merge. `make tofu-apply` still works locally as break-glass. Full runbook: `docs/deploy.md` (ADR-009).
