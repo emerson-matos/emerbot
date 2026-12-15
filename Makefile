@@ -51,7 +51,7 @@ build:
 # Each zip lists $(GO_SOURCES) as a prerequisite, so `make build-lambdas` (and
 # therefore tofu-plan/tofu-apply, which depend on it) rebuilds a zip whenever a
 # Go source is newer than it — no more deleting zips by hand to force a fresh
-# build. Builds are reproducible (-trimpath, -buildvcs=false, CGO off, zeroed
+# build. Builds are reproducible (-trimpath, -buildvcs=false, -s -w, CGO off, zeroed
 # mtime, `zip -X`), so a rebuild that produces a byte-identical binary keeps the
 # same source_code_hash and Tofu shows no diff for that Lambda.
 #
@@ -61,13 +61,19 @@ build:
 # four Lambdas on every apply, no matter which app was touched. Nothing here
 # reads debug.ReadBuildInfo, so the stamps only cost us false diffs.
 #
+# -ldflags="-s -w" drops the symbol table and DWARF debug info, about 30% of
+# each binary, which is what a cold start and every apply upload pay for. It
+# does not cost readable panics: Go's stack traces come from pclntab, which
+# stays, so a Lambda panic still names its functions, files and lines. What is
+# lost is attaching a debugger to the shipped binary, which nobody does.
+#
 # Staged in a per-Lambda .build dir (never the shared $(LAMBDA_DIR)) so parallel
 # `make -j` runs don't fight over one `bootstrap` file.
 #   $(1) = Lambda name (produces $(LAMBDA_DIR)/$(1).zip)
 #   $(2) = Go package to compile
 define build_lambda
 @mkdir -p $(LAMBDA_DIR)/$(1).build
-GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(GO) build -trimpath -buildvcs=false -o $(LAMBDA_DIR)/$(1).build/bootstrap $(2)
+GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(GO) build -trimpath -buildvcs=false -ldflags="-s -w" -o $(LAMBDA_DIR)/$(1).build/bootstrap $(2)
 cd $(LAMBDA_DIR)/$(1).build && touch -d @0 bootstrap && rm -f ../$(1).zip && zip -X -q ../$(1).zip bootstrap
 @rm -rf $(LAMBDA_DIR)/$(1).build
 endef
