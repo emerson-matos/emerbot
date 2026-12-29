@@ -5,6 +5,7 @@ import { formatBRL } from '@/lib/format'
 import { currentMonthKey, effectiveDate, formatEffectiveDate, todayISO } from './entries'
 import { useEntries, useGoal } from '../api/queries'
 import type { Entry } from '../api/types'
+import { sumReais } from '@/lib/money'
 
 export type NotificationTone = 'warning' | 'destructive' | 'success' | 'info'
 
@@ -61,9 +62,9 @@ export function useNotifications(): NotificationsResult {
 
   const notifications: AppNotification[] = []
 
-  const dueTodayTotal = pendingExpenses
-    .filter(e => effectiveDate(e)?.slice(0, 10) === today)
-    .reduce((sum, e) => sum + e.Amount, 0)
+  const dueTodayTotal = sumReais(
+    pendingExpenses.filter(e => effectiveDate(e)?.slice(0, 10) === today).map(e => e.Amount),
+  )
   if (dueTodayTotal > 0) {
     notifications.push({
       id: 'due-today',
@@ -103,9 +104,11 @@ export function useNotifications(): NotificationsResult {
   // the month it was made, so a crediário sale counts toward this month's goal
   // even though it is due next month.
   const isSale = (e: Entry) => e.Type === 'income' && e.Origin === 'venda'
-  const faturamentoThisMonth = entries
-    .filter(e => isSale(e) && e.TransactionDate.slice(0, 7) === currentMonth)
-    .reduce((sum, e) => sum + e.Amount, 0)
+  const faturamentoThisMonth = sumReais(
+    entries
+      .filter(e => isSale(e) && e.TransactionDate.slice(0, 7) === currentMonth)
+      .map(e => e.Amount),
+  )
   if (
     goal && goal.RevenueTarget > 0 &&
     faturamentoThisMonth >= goal.RevenueTarget

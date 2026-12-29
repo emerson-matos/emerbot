@@ -1,6 +1,9 @@
 package payments
 
-import "github.com/emerson/emerbot/packages/payments"
+import (
+	"github.com/emerson/emerbot/packages/domain"
+	"github.com/emerson/emerbot/packages/payments"
+)
 
 // The wire types below are deliberate DTOs rather than the canonical structs
 // serialized directly, matching the convention in internal/finance
@@ -9,33 +12,33 @@ import "github.com/emerson/emerbot/packages/payments"
 // silently break the frontend.
 
 type saleResponse struct {
-	ID           string `json:"id"`
-	Provider     string `json:"provider"`
-	ExternalID   string `json:"external_id"`
-	SaleDate     string `json:"sale_date"`
-	GrossAmount  int64  `json:"gross_amount"` // centavos
-	NetAmount    int64  `json:"net_amount"`
-	FeeAmount    int64  `json:"fee_amount"`
-	Method       string `json:"method"`
-	Brand        string `json:"brand"`
-	Installments int    `json:"installments"`
+	ID           string       `json:"id"`
+	Provider     string       `json:"provider"`
+	ExternalID   string       `json:"external_id"`
+	SaleDate     string       `json:"sale_date"`
+	GrossAmount  domain.Money `json:"gross_amount"`
+	NetAmount    domain.Money `json:"net_amount"`
+	FeeAmount    domain.Money `json:"fee_amount"`
+	Method       string       `json:"method"`
+	Brand        string       `json:"brand"`
+	Installments int          `json:"installments"`
 }
 
 type receivableResponse struct {
-	Provider          string `json:"provider"`
-	SaleID            string `json:"sale_id"`
-	ExpectedDate      string `json:"expected_date"`
-	Amount            int64  `json:"amount"` // centavos
-	InstallmentNumber int    `json:"installment_number"`
-	InstallmentTotal  int    `json:"installment_total"`
+	Provider          string       `json:"provider"`
+	SaleID            string       `json:"sale_id"`
+	ExpectedDate      string       `json:"expected_date"`
+	Amount            domain.Money `json:"amount"`
+	InstallmentNumber int          `json:"installment_number"`
+	InstallmentTotal  int          `json:"installment_total"`
 }
 
 type forecastPointResponse struct {
-	Date                string `json:"date"`
-	ProjectedIncome     int64  `json:"projected_income"`
-	ProjectedReceivable int64  `json:"projected_receivable"`
-	ProjectedExpense    int64  `json:"projected_expense"`
-	RunningBalance      int64  `json:"running_balance"`
+	Date                string       `json:"date"`
+	ProjectedIncome     domain.Money `json:"projected_income"`
+	ProjectedReceivable domain.Money `json:"projected_receivable"`
+	ProjectedExpense    domain.Money `json:"projected_expense"`
+	RunningBalance      domain.Money `json:"running_balance"`
 }
 
 func responseSale(s payments.Sale) saleResponse {

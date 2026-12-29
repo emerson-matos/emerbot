@@ -286,7 +286,7 @@ func createEntryTool(store Store, loc *time.Location) Tool {
 			entry, err := domain.NewFinancialEntry(domain.NewFinancialEntryInput{
 				UserID:          userID,
 				TransactionDate: domain.NewCalendarDate(now),
-				Amount:          reaisToCentavos(args.Amount),
+				Amount:          domain.MoneyFromReais(args.Amount),
 				Category:        args.Category,
 				Description:     args.Description,
 				Source:          domain.SourceWhatsApp,
@@ -340,7 +340,7 @@ func createEntryTool(store Store, loc *time.Location) Tool {
 			return map[string]any{
 				"entry_id": entry.EntryID,
 				"status":   "created",
-				"amount":   centavosToReais(entry.Amount),
+				"amount":   entry.Amount.Reais(),
 				"category": entry.Category,
 				// Echoed so the confirmation can say "lancei, pago no pix"
 				// without the model reciting an argument it might have
@@ -412,7 +412,7 @@ func editEntryTool(store Store, loc *time.Location) Tool {
 				if args.Amount <= 0 || args.Amount > maxEntryAmountReais {
 					return nil, fmt.Errorf("invalid amount: %v", args.Amount)
 				}
-				entry.Amount = reaisToCentavos(args.Amount)
+				entry.Amount = domain.MoneyFromReais(args.Amount)
 			}
 			// Recategorizing is how "isso foi venda no atacado, não no balcão" gets
 			// fixed, so an unknown slug is refused rather than dropped: the edit
@@ -490,7 +490,7 @@ func editEntryTool(store Store, loc *time.Location) Tool {
 			return map[string]any{
 				"entry_id":        entry.EntryID,
 				"status":          "updated",
-				"amount":          centavosToReais(entry.Amount),
+				"amount":          entry.Amount.Reais(),
 				"category":        entry.Category,
 				"forma_pagamento": entry.PaymentMethod,
 				"category_label":  CategoryLabel(cat.labels(), entry.Category),
@@ -537,10 +537,10 @@ func resumoMensalTool(store Store, loc *time.Location) Tool {
 			// could not tell them apart.
 			result := map[string]any{
 				"month":             summary.Month,
-				"faturamento":       centavosToReais(summary.TotalRevenue),
-				"entradas_de_caixa": centavosToReais(summary.TotalCashIn),
-				"expense":           centavosToReais(summary.TotalExpense),
-				"balance":           centavosToReais(summary.ExpectedBalance),
+				"faturamento":       summary.TotalRevenue.Reais(),
+				"entradas_de_caixa": summary.TotalCashIn.Reais(),
+				"expense":           summary.TotalExpense.Reais(),
+				"balance":           summary.ExpectedBalance.Reais(),
 				"goal":              nil,
 			}
 
@@ -567,8 +567,8 @@ func resumoMensalTool(store Store, loc *time.Location) Tool {
 			if err == nil && (goal.RevenueTarget > 0 || goal.ExpenseTarget > 0) {
 				faturamento := summary.TotalRevenue
 				goalMap := map[string]any{
-					"faturamento_target": centavosToReais(goal.RevenueTarget),
-					"expense_target":     centavosToReais(goal.ExpenseTarget),
+					"faturamento_target": goal.RevenueTarget.Reais(),
+					"expense_target":     goal.ExpenseTarget.Reais(),
 				}
 				if goal.RevenueTarget > 0 {
 					if faturamento <= goal.RevenueTarget {
@@ -640,10 +640,10 @@ func definirMetaTool(store Store, loc *time.Location) Tool {
 			}
 
 			if args.RevenueTarget > 0 {
-				goal.RevenueTarget = reaisToCentavos(args.RevenueTarget)
+				goal.RevenueTarget = domain.MoneyFromReais(args.RevenueTarget)
 			}
 			if args.ExpenseTarget > 0 {
-				goal.ExpenseTarget = reaisToCentavos(args.ExpenseTarget)
+				goal.ExpenseTarget = domain.MoneyFromReais(args.ExpenseTarget)
 			}
 
 			// Merge with existing goal if only one field was provided
@@ -665,8 +665,8 @@ func definirMetaTool(store Store, loc *time.Location) Tool {
 
 			return map[string]any{
 				"month":            month,
-				"meta_faturamento": centavosToReais(goal.RevenueTarget),
-				"teto_despesas":    centavosToReais(goal.ExpenseTarget),
+				"meta_faturamento": goal.RevenueTarget.Reais(),
+				"teto_despesas":    goal.ExpenseTarget.Reais(),
 				"status":           "saved",
 			}, nil
 		},
@@ -769,7 +769,7 @@ func listing(ctx context.Context, store entryCatalogReader, userID string, filte
 		// money arrived), so naming it after either would invite the model to
 		// quote it as one. total_faturamento is offered alongside for the
 		// question the model is usually being asked.
-		var entradas, faturamento, expense int64
+		var entradas, faturamento, expense domain.Money
 		for _, e := range matched {
 			if e.Type != domain.EntryTypeIncome {
 				expense += e.Amount
@@ -793,9 +793,9 @@ func listing(ctx context.Context, store entryCatalogReader, userID string, filte
 
 		result["totals_available"] = true
 		result["total_matching"] = len(matched)
-		result["total_expense"] = centavosToReais(expense)
-		result["total_entradas"] = centavosToReais(entradas)
-		result["total_faturamento"] = centavosToReais(faturamento)
+		result["total_expense"] = expense.Reais()
+		result["total_entradas"] = entradas.Reais()
+		result["total_faturamento"] = faturamento.Reais()
 		result["by_category"] = categoryToolPayload(foldByCategory(matched, labels, nil))
 		// Which kinds of sale the faturamento above was made of. by_category
 		// cannot answer that: it splits every entry, so an income category holds

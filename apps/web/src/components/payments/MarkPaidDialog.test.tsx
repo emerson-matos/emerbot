@@ -1,3 +1,4 @@
+import { toReais } from '@/lib/money'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,7 +18,7 @@ function renderCard(onMarkPaid: (entry: unknown, method: string) => void) {
           EntryID: 'e1',
           Type: 'expense',
           Description: 'Aluguel da loja',
-          Amount: 250000,
+          Amount: toReais(2500),
           TransactionDate: '2026-07-10',
           PaymentStatus: 'pending',
         })}

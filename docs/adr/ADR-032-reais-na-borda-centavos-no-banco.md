@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (issue #49)
+Accepted (issue #49)
 
 ## Contexto
 
@@ -61,28 +61,34 @@ maior ou menor, e nada avisa.
 5. **No front, `Reais` é um tipo marcado (branded) em `types.ts`.** Todo campo
    de dinheiro é `Reais`, e misturar com um `number` cru não compila. Os `/ 100`
    e `* 100` somem, e `formatBRL` só formata.
-6. **O descompasso de deploy é detectado, não confiado.** O front publica no
-   merge e o back no `apply`; nesta mudança, um contra o outro mostraria tudo
-   100× errado. O dashboard-api passa a responder o cabeçalho
-   `X-Money-Units: reais`, e o cliente HTTP do front, quando o cabeçalho falta
-   numa resposta com dinheiro, trata como "atualizando" em vez de exibir
-   números. O cabeçalho fica depois da migração: é uma checagem de contrato que
-   não custa nada.
-7. **As importações de pagamentos (`payments.ParseCentavos`) não mudam.** Elas
-   leem dado de adquirente a caminho do banco e não cruzam a API.
+6. **O descompasso de deploy é aceito, não coordenado.** O front publica no
+   merge e o back no `apply`; entre um e outro, o front lê centavos como reais e
+   tudo aparece 100× maior. Um cabeçalho de unidade (`X-Money-Units`) ou uma
+   pausa no auto-publish evitariam isso, mas o volume de usuários não justifica
+   o mecanismo para uma mudança que acontece uma vez. A janela pede só um
+   cuidado, porque nela **gravar é pior que ler**: o back antigo lê `100` como
+   R$ 1,00 e recusa `100.50`. Entre o merge e o fim do `apply`, não lançar nem
+   editar valores ou metas pelo dashboard. Depois do `apply`, recarregar as abas
+   abertas: um front antigo ainda manda centavos, e o back novo os leria como
+   reais. O WhatsApp não é afetado.
+7. **As importações de pagamentos leem como sempre.** `payments.ParseCentavos`
+   mantém as regras de arredondamento do arquivo da adquirente; só passa a
+   devolver `Money`.
+8. **Conta feita no navegador volta a ser dinheiro por `toReais`**
+   (`lib/money.ts`), que arredonda ao centavo. Reais em JS são float, e uma soma
+   pode dar `0.30000000000000004`, que a API recusa. O tipo marcado obriga a
+   passar por ali, porque aritmética sobre `Reais` devolve um `number`.
 
 ## Consequências
 
-- **Um campo esquecido vira erro de compilação, não um número errado.** Do lado
-  Go, o compilador aponta todo campo de dinheiro ainda `int64` que encontra um
-  `Money`; do lado TS, o tipo marcado faz o mesmo.
+- **Um campo esquecido vira erro de compilação ou de teste, não um número
+  errado.** Do lado Go, o compilador aponta o `int64` que encontra um `Money`, e
+  um teste percorre os payloads de análise e recusa qualquer `int64` que não
+  seja `Money`; do lado TS, o tipo marcado faz o mesmo.
 - **API, front e bot passam a falar a mesma unidade.** Os formatadores
-  duplicados em Go são absorvidos por `Money` numa etapa final.
+  duplicados em Go saíram: `Money.BRL()`, `Money.Reais()` e `MoneyFromReais`.
 - **Por até um dia depois do deploy, `GET /analysis` não serve nada**, até o
   notifier gravar o próximo snapshot, pelo bump de schema. O dashboard lê
   `/analysis/monthly`, calculado a cada requisição, e não sente.
-- **O release é em quatro partes:** o tipo `Money` com testes de propriedade
-  (ida e volta, negativos, `-0.05`, recusa de três casas); um PR de back que
-  troca análise, respostas e requisições para `Money`; um PR de front com
-  `Reais`, sem as conversões, junto com o cabeçalho; e a limpeza dos helpers
-  duplicados.
+- **O release é um PR só**, com back e front juntos, para que o descompasso dure
+  apenas do merge ao `apply`.

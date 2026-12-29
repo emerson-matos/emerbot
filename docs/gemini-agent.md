@@ -363,7 +363,7 @@ func createEntryTool(handlers map[string]func(context.Context, string, json.RawM
             UserID:      userID,
             EntryID:     uuid.New().String(),
             Date:        now,
-            Amount:      int64(args.Amount * 100),
+            Amount:      domain.MoneyFromReais(args.Amount),
             Category:    args.Category,
             Description: args.Description,
             Source:      "whatsapp",

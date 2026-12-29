@@ -147,7 +147,7 @@ func Build(in Input) Analysis {
 		AReceber:        pendingInflow(in.Entries),
 	}
 
-	var revenueTarget int64
+	var revenueTarget domain.Money
 	if currentGoal != nil {
 		revenueTarget = currentGoal.RevenueTarget
 	}
@@ -225,7 +225,7 @@ func Build(in Input) Analysis {
 // boundaries come from now's calendar fields, and an entry's date is a
 // calendar day with no time or zone of its own, so string ordering is the only
 // comparison that cannot slide a day.
-func buildWeekComparison(entries []domain.FinancialEntry, now time.Time, monthlyTarget int64) WeekComparison {
+func buildWeekComparison(entries []domain.FinancialEntry, now time.Time, monthlyTarget domain.Money) WeekComparison {
 	dayOfWeek := int(now.Weekday()) // 0 = Sunday
 	// Weeks run Monday-to-Sunday here, so Sunday belongs to the week that
 	// started six days ago, not to the one starting tomorrow.
@@ -302,7 +302,7 @@ func buildWeekComparison(entries []domain.FinancialEntry, now time.Time, monthly
 	if dayOfWeek == 0 {
 		remainingDays = 0
 	}
-	week.ProjectedWeekly = roundToInt64(float64(week.Current) + avgPerDay*float64(remainingDays))
+	week.ProjectedWeekly = roundToMoney(float64(week.Current) + avgPerDay*float64(remainingDays))
 
 	return week
 }
@@ -332,8 +332,8 @@ func at[T any](s []*T, i int) *T {
 }
 
 // pendingInflow totals the inflows still waiting to be received among entries.
-func pendingInflow(entries []domain.FinancialEntry) int64 {
-	var total int64
+func pendingInflow(entries []domain.FinancialEntry) domain.Money {
+	var total domain.Money
 	for _, e := range entries {
 		if e.Type == domain.EntryTypeIncome && e.PaymentStatus == domain.PaymentStatusPending {
 			total += e.Amount

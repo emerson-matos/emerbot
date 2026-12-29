@@ -1,6 +1,7 @@
 package payments
 
 import (
+	"github.com/emerson/emerbot/packages/domain"
 	pkgfinance "github.com/emerson/emerbot/packages/finance"
 	"github.com/emerson/emerbot/packages/payments"
 )
@@ -11,10 +12,10 @@ import (
 // pharmacy's pre-month ledger balance.
 type ForecastPoint struct {
 	Date                string
-	ProjectedIncome     int64 // from the FinancialEntry ledger
-	ProjectedReceivable int64 // from imported PagBank receivables
-	ProjectedExpense    int64
-	RunningBalance      int64
+	ProjectedIncome     domain.Money // from the FinancialEntry ledger
+	ProjectedReceivable domain.Money // from imported PagBank receivables
+	ProjectedExpense    domain.Money
+	RunningBalance      domain.Money
 }
 
 // combineForecast folds imported receivables into the ledger's cash-flow points.
@@ -35,7 +36,7 @@ type ForecastPoint struct {
 // today, so this is defensive — but the failure it guards against is money
 // silently vanishing from a cash-flow projection, which no error surfaces.
 func combineForecast(base []pkgfinance.CashFlowPoint, receivables []payments.ExpectedReceivable) []ForecastPoint {
-	byDay := make(map[string]int64, len(receivables))
+	byDay := make(map[string]domain.Money, len(receivables))
 	for _, r := range receivables {
 		byDay[r.ExpectedDate.String()] += r.Amount
 	}
@@ -50,7 +51,7 @@ func combineForecast(base []pkgfinance.CashFlowPoint, receivables []payments.Exp
 	for _, b := range base {
 		inBase[b.Date] = true
 	}
-	var orphaned int64
+	var orphaned domain.Money
 	for day, amount := range byDay {
 		if !inBase[day] {
 			orphaned += amount

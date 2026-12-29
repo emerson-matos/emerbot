@@ -127,13 +127,13 @@ func todayTargetLine(t DayTarget) string {
 	case TargetFromGap:
 		pct := roundToInt(math.Abs(t.DeltaPercent) * 100)
 		return fmt.Sprintf("Meta de hoje (%s): %s — %d%% acima do que %s costuma faturar (%s).",
-			day, formatBRL(t.Target), pct, article, formatBRL(t.Historical))
+			day, t.Target.BRL(), pct, article, t.Historical.BRL())
 	case TargetGoalMet:
 		return fmt.Sprintf("Meta de hoje (%s): %s — a meta do mês já foi batida, então a de hoje é manter o que %s costuma faturar.",
-			day, formatBRL(t.Target), article)
+			day, t.Target.BRL(), article)
 	default:
 		return fmt.Sprintf("Meta de hoje (%s): %s — o que %s costuma faturar; o mês está no ritmo.",
-			day, formatBRL(t.Target), article)
+			day, t.Target.BRL(), article)
 	}
 }
 
@@ -219,14 +219,14 @@ func (a Analysis) ToolPayload(sections ...Section) map[string]any {
 		// arrived, loans and aportes included. They are different numbers on
 		// purpose and the model must not present either as the other — the
 		// system prompt spells that out.
-		"faturamento":       reais(a.KPIs.Faturamento),
-		"entradas_de_caixa": reais(a.KPIs.EntradasCaixa),
+		"faturamento":       a.KPIs.Faturamento.Reais(),
+		"entradas_de_caixa": a.KPIs.EntradasCaixa.Reais(),
 		// despesa is what has actually left the account so far. What is merely
 		// booked for the rest of the month is not here at all: it is a
 		// commitment, and it lives under caixa beside the runway that says
 		// whether there is money for it — see compromissos_do_mes.
-		"despesa":   reais(a.KPIs.Despesa),
-		"resultado": reais(a.KPIs.Resultado),
+		"despesa":   a.KPIs.Despesa.Reais(),
+		"resultado": a.KPIs.Resultado.Reais(),
 		// Today counts as a day still to sell on, so the model never tells
 		// someone on the last day of the month that there is nothing left to do.
 		"dias_restantes_no_mes_com_hoje": a.Period.DaysRemaining,
@@ -246,18 +246,18 @@ func (a Analysis) ToolPayload(sections ...Section) map[string]any {
 			"resultado_pct":   a.Trends.Resultado.Change,
 		},
 		"semana": map[string]any{
-			"faturamento_atual":          reais(a.WeekComparison.Current),
-			"faturamento_semana_passada": reais(a.WeekComparison.Previous),
+			"faturamento_atual":          a.WeekComparison.Current.Reais(),
+			"faturamento_semana_passada": a.WeekComparison.Previous.Reais(),
 			// Both sides cover the same finished days of the week; today is in
 			// neither.
-			"ritmo_ate_ontem":               reais(a.WeekComparison.Pace.Current),
-			"ritmo_semana_passada_ate_aqui": reais(a.WeekComparison.Pace.Previous),
+			"ritmo_ate_ontem":               a.WeekComparison.Pace.Current.Reais(),
+			"ritmo_semana_passada_ate_aqui": a.WeekComparison.Pace.Previous.Reais(),
 		},
 		// The same projection the dashboard draws. It used to be derived here
 		// from last week's flat daily rate while the page used the weekday
 		// averages, so the bot and the screen quoted different figures for the
 		// same month.
-		"projecao_do_mes": reais(a.Projection.Projected),
+		"projecao_do_mes": a.Projection.Projected.Reais(),
 		// Where the month lands if every day still to come sells what the plan
 		// asks of it, as against the line above — where it lands if they simply
 		// trade as usual. Asked "e se eu bater a meta todo dia?", the model had
@@ -265,7 +265,7 @@ func (a Analysis) ToolPayload(sections ...Section) map[string]any {
 		// is *below* the projection: it was quoting a worse month as the reward
 		// for hitting every target. It never falls below projecao_do_mes now
 		// (ADR-025).
-		"projecao_do_mes_cumprindo_metas": reais(a.Projection.PlannedClose),
+		"projecao_do_mes_cumprindo_metas": a.Projection.PlannedClose.Reais(),
 		// How the projection was arrived at, and how much trading it stands on.
 		// Spelled out because the model reads the figure aloud, and a projection
 		// built on a user's first three days must not be quoted with the same
@@ -275,11 +275,11 @@ func (a Analysis) ToolPayload(sections ...Section) map[string]any {
 		// see domain.IsRevenue. It can differ from "faturamento" above only in
 		// that the goal is capped at 100%.
 		"meta": map[string]any{
-			"faturamento_meta":  reais(a.Goals.RevenueTarget),
-			"faturamento_atual": reais(a.Goals.RevenueActual),
+			"faturamento_meta":  a.Goals.RevenueTarget.Reais(),
+			"faturamento_atual": a.Goals.RevenueActual.Reais(),
 			"faturamento_pct":   a.Goals.RevenuePct,
-			"despesa_teto":      reais(a.Goals.ExpenseTarget),
-			"despesa_atual":     reais(a.Goals.ExpenseActual),
+			"despesa_teto":      a.Goals.ExpenseTarget.Reais(),
+			"despesa_atual":     a.Goals.ExpenseActual.Reais(),
 			"despesa_pct":       a.Goals.ExpensePct,
 		},
 		"caixa": map[string]any{
@@ -290,11 +290,11 @@ func (a Analysis) ToolPayload(sections ...Section) map[string]any {
 			// figures, the amount read as a finding on its own — "o volume de
 			// despesas agendadas é um ponto de atenção", on a month whose runway
 			// never went near zero.
-			"compromissos_do_mes":   reais(a.KPIs.DespesaAgendada),
+			"compromissos_do_mes":   a.KPIs.DespesaAgendada.Reais(),
 			"compromissos_situacao": string(a.CashPosition.Commitments),
-			"saldo_hoje":            reais(a.CashPosition.CurrentBalance),
-			"projecao_fim_do_mes":   reais(a.CashPosition.EndOfMonthProjection),
-			"menor_saldo_projetado": reais(a.CashPosition.LowestProjected),
+			"saldo_hoje":            a.CashPosition.CurrentBalance.Reais(),
+			"projecao_fim_do_mes":   a.CashPosition.EndOfMonthProjection.Reais(),
+			"menor_saldo_projetado": a.CashPosition.LowestProjected.Reais(),
 			"menor_saldo_data":      a.CashPosition.LowestProjectedDate,
 			// dias_ate_saldo_negativo is deliberately not seeded here — see the
 			// conditional near the end of this function. The key used to be
@@ -378,7 +378,7 @@ func (a Analysis) ToolPayload(sections ...Section) map[string]any {
 		"Para a meta de qualquer outro dia (amanhã, sábado, o dia 15), chame %s com as datas.", dayTargetToolName,
 	)
 	if a.Projection.Gap > 0 {
-		payload["falta_para_a_meta_na_projecao"] = reais(a.Projection.Gap)
+		payload["falta_para_a_meta_na_projecao"] = a.Projection.Gap.Reais()
 	}
 	// Present only when the balance actually crosses zero. A month whose runway
 	// never dips has no such day, and the payload says so by not carrying the
@@ -513,12 +513,12 @@ func dayTargetToolPayload(t DayTarget) map[string]any {
 	// traded. It is absent only for a day that has not begun, where a zero would
 	// read as a day that sold nothing.
 	if t.Basis != DayProjected {
-		payload["realizado"] = reais(t.Realized)
+		payload["realizado"] = t.Realized.Reais()
 	}
 	if t.Historical <= 0 {
 		return payload
 	}
-	payload["media_historica"] = reais(t.Historical)
+	payload["media_historica"] = t.Historical.Reais()
 
 	// A closed day carries no target: today's plan distributes what is missing
 	// now, and charging it to a day nobody can sell on any more is a goal
@@ -529,7 +529,7 @@ func dayTargetToolPayload(t DayTarget) map[string]any {
 		return payload
 	}
 	if t.Asked() {
-		payload["meta"] = reais(t.Target)
+		payload["meta"] = t.Target.Reais()
 		payload["meta_vs_media_pct"] = roundToInt(t.DeltaPercent * 100)
 		payload["esforco"] = string(t.Status)
 		// What the ask is made of. Since the plan is floored at the weekday
@@ -551,10 +551,10 @@ func dayCashToolPayload(d *DayCash) map[string]any {
 	}
 	return map[string]any{
 		"data":               d.Date,
-		"saldo_projetado":    reais(d.Balance),
-		"entradas_agendadas": reais(d.ScheduledIn),
-		"entradas_esperadas": reais(d.ExpectedIn),
-		"despesas_agendadas": reais(d.ScheduledOut),
+		"saldo_projetado":    d.Balance.Reais(),
+		"entradas_agendadas": d.ScheduledIn.Reais(),
+		"entradas_esperadas": d.ExpectedIn.Reais(),
+		"despesas_agendadas": d.ScheduledOut.Reais(),
 	}
 }
 
@@ -565,13 +565,13 @@ func cashOutToolPayload(days []CashOutDay) []map[string]any {
 		for _, i := range d.Items {
 			items = append(items, map[string]any{
 				"categoria":   i.Category,
-				"valor":       reais(i.Amount),
+				"valor":       i.Amount.Reais(),
 				"lancamentos": i.Count,
 			})
 		}
 		out = append(out, map[string]any{
 			"data":       d.Date,
-			"total":      reais(d.Total),
+			"total":      d.Total.Reais(),
 			"categorias": items,
 		})
 	}
@@ -583,7 +583,7 @@ func categoryToolPayload(composition []CategoryComposition) []map[string]any {
 	for _, c := range composition {
 		out = append(out, map[string]any{
 			"categoria": c.CategoryName,
-			"valor":     reais(c.Amount),
+			"valor":     c.Amount.Reais(),
 			"pct":       c.Percentage,
 		})
 	}
@@ -598,14 +598,14 @@ func historyToolPayload(months []MonthlySnapshot) []map[string]any {
 	for _, m := range months {
 		row := map[string]any{
 			"mes":         m.Month,
-			"faturamento": reais(m.Revenue),
-			"despesa":     reais(m.Expense),
+			"faturamento": m.Revenue.Reais(),
+			"despesa":     m.Expense.Reais(),
 		}
 		if m.RevenueTarget != nil {
-			row["meta_faturamento"] = reais(*m.RevenueTarget)
+			row["meta_faturamento"] = m.RevenueTarget.Reais()
 		}
 		if m.ExpenseTarget != nil {
-			row["teto_despesa"] = reais(*m.ExpenseTarget)
+			row["teto_despesa"] = m.ExpenseTarget.Reais()
 		}
 		out = append(out, row)
 	}
@@ -641,12 +641,7 @@ func dayText(h DayHighlight) string {
 	if h.Date == NoDataDate {
 		return h.Label
 	}
-	return strings.TrimSpace(fmt.Sprintf("%s (%s)", h.Label, formatBRL(h.Amount)))
-}
-
-// reais converts centavos for the model's benefit — see ToolPayload.
-func reais(centavos int64) float64 {
-	return float64(centavos) / 100
+	return strings.TrimSpace(fmt.Sprintf("%s (%s)", h.Label, h.Amount.BRL()))
 }
 
 // weekdayToolPayload renders the per-weekday averages for the AI bot. The model
@@ -658,7 +653,7 @@ func weekdayToolPayload(days []WeekdayStat) []map[string]any {
 	for _, d := range days {
 		out = append(out, map[string]any{
 			"dia":     weekdayNames[int(d.Day)],
-			"media":   reais(d.Avg),
+			"media":   d.Avg.Reais(),
 			"semanas": d.Count,
 			"base":    string(d.Basis),
 		})

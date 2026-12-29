@@ -145,7 +145,7 @@ func (f *fakeGen) Generate(_ context.Context, input orchestrator.Input) (orchest
 // dueExpense creates an entry on the one shared financial ledger — every
 // recipient's prefs point at their own real Cognito user, but they all read
 // this same ledger.
-func dueExpense(id string, amount int64) domain.FinancialEntry {
+func dueExpense(id string, amount domain.Money) domain.FinancialEntry {
 	cd := domain.NewCalendarDate(runDay)
 	return domain.FinancialEntry{
 		UserID: shared.FinanceLedgerID, EntryID: domain.EntryID(id), Description: id, Amount: amount,
@@ -481,7 +481,7 @@ func TestRunSendsHumanizedDigestWhenGeneratorSucceeds(t *testing.T) {
 
 // pendingExpense is a bill due today with a description and a supplier of its
 // own, so the list has something to render beyond an amount.
-func pendingExpense(id, desc, supplier string, amount int64) domain.FinancialEntry {
+func pendingExpense(id, desc, supplier string, amount domain.Money) domain.FinancialEntry {
 	e := dueExpense(id, amount)
 	e.Description = desc
 	e.Supplier = supplier
@@ -568,7 +568,7 @@ func TestBillListSplitsRatherThanTruncates(t *testing.T) {
 		entries = append(entries, pendingExpense(
 			fmt.Sprintf("e%03d", i),
 			fmt.Sprintf("Fornecedor de material hospitalar número %03d", i),
-			"", int64(100*(i+1)),
+			"", domain.Money(100*(i+1)),
 		))
 	}
 	seedUser(t, s, inWindow, prefs, entries...)
@@ -745,7 +745,7 @@ func (f *failAfterFirst) SendText(ctx context.Context, phoneNumberID, to, body s
 }
 
 // paidExpense is a bill that fell due today and has already been settled.
-func paidExpense(id, desc string, amount int64) domain.FinancialEntry {
+func paidExpense(id, desc string, amount domain.Money) domain.FinancialEntry {
 	e := pendingExpense(id, desc, "", amount)
 	e.PaymentStatus = domain.PaymentStatusPaid
 	e.PaymentDate = ptrCD(runDay)
@@ -1346,7 +1346,7 @@ func TestDigestOnTheFirstOfTheMonthTalksOnlyAboutWhatIsAhead(t *testing.T) {
 
 	firstOfMonth := day("2026-08-01")
 
-	overdue := func(id string, dueOn string, amount int64) domain.FinancialEntry {
+	overdue := func(id string, dueOn string, amount domain.Money) domain.FinancialEntry {
 		d := day(dueOn)
 		return domain.FinancialEntry{
 			UserID: shared.FinanceLedgerID, EntryID: domain.EntryID(id), Description: id, Amount: amount,

@@ -1,5 +1,8 @@
+import type { Reais } from "@/api/types";
+import { toReais } from "@/lib/money";
+
 interface FormatBRLOptions {
-  /** Casas decimais. Padrão 2 — os centavos, que é como o valor chega. */
+  /** Casas decimais. Padrão 2 — os centavos. */
   fractionDigits?: number;
   /**
    * Como resolver o que não cabe nas casas pedidas. Só tem efeito quando
@@ -12,16 +15,18 @@ interface FormatBRLOptions {
 }
 
 export function formatBRL(
-  centavos: number,
+  value: Reais | 0,
   { fractionDigits = 2, roundingMode }: FormatBRLOptions = {},
 ): string {
-  return (centavos / 100).toLocaleString("pt-BR", {
+  // Intl rather than value.toLocaleString: this front deploys ahead of the API,
+  // and a field the API does not send yet must read "R$ NaN", not take the page down.
+  return new Intl.NumberFormat("pt-BR", {
     style: "currency",
     currency: "BRL",
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
     roundingMode,
-  });
+  }).format(value);
 }
 
 // Formats a "yyyy-MM" key into a localized Portuguese label like "julho de 2026".
@@ -33,9 +38,9 @@ export function formatMonthLabel(month: string): string {
   return date.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 }
 
-export function formatSignedBRL(centavos: number): string {
-  const sign = centavos >= 0 ? "+ " : "− ";
-  return sign + formatBRL(Math.abs(centavos));
+export function formatSignedBRL(value: Reais | 0): string {
+  const sign = value >= 0 ? "+ " : "− ";
+  return sign + formatBRL(toReais(Math.abs(value)));
 }
 
 // A pt-BR keyboard produces "1.234,56"; a numeric keypad produces "1234.56".
@@ -51,12 +56,12 @@ const AMOUNT_PATTERNS = [
 ];
 
 /**
- * Parses a user-typed amount in reais into centavos, the unit the API speaks.
+ * Parses a user-typed amount in reais.
  * Returns null for anything that is not a non-negative amount — including the
  * empty string — so callers can tell "no filter" and "typed it wrong" apart
  * instead of silently dropping the input.
  */
-export function parseAmountToCents(raw: string): number | null {
+export function parseAmount(raw: string): Reais | null {
   const text = raw.trim().replace(/^R\$/i, "").replace(/\s/g, "");
   if (text === "") return null;
 
@@ -68,6 +73,5 @@ export function parseAmountToCents(raw: string): number | null {
   if (!match) return null;
 
   const reais = Number(match[1].replace(/[.,]/g, ""));
-  const centavos = match[2] ? Number(match[2].padEnd(2, "0")) : 0;
-  return reais * 100 + centavos;
+  return toReais(Number(`${reais}.${match[2] ?? 0}`));
 }

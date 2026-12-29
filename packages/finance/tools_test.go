@@ -500,7 +500,7 @@ func TestResumoMensalToolSeparatesRevenueFromCashIn(t *testing.T) {
 
 	store := NewInMemoryStore()
 	month := "2026-07"
-	seed := func(id string, amount int64, typ domain.EntryType, origin domain.IncomeOrigin) {
+	seed := func(id string, amount domain.Money, typ domain.EntryType, origin domain.IncomeOrigin) {
 		cd := domain.NewCalendarDate(time.Date(2026, 7, 5, 0, 0, 0, 0, time.UTC))
 		if err := store.SaveEntry(context.Background(), domain.FinancialEntry{
 			UserID: "u1", EntryID: domain.EntryID(id), TransactionDate: cd,
@@ -945,8 +945,8 @@ func TestDefinirMetaPersisteFaturamentoTarget(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetGoal: %v", err)
 	}
-	if goal.RevenueTarget != reaisToCentavos(50000.0) {
-		t.Fatalf("expected IncomeTarget %d, got %d", reaisToCentavos(50000.0), goal.RevenueTarget)
+	if goal.RevenueTarget != domain.MoneyFromReais(50000.0) {
+		t.Fatalf("expected IncomeTarget %d, got %d", domain.MoneyFromReais(50000.0), goal.RevenueTarget)
 	}
 }
 
@@ -970,8 +970,8 @@ func TestDefinirMetaPersisteExpenseTarget(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetGoal: %v", err)
 	}
-	if goal.ExpenseTarget != reaisToCentavos(30000.0) {
-		t.Fatalf("expected ExpenseTarget %d, got %d", reaisToCentavos(30000.0), goal.ExpenseTarget)
+	if goal.ExpenseTarget != domain.MoneyFromReais(30000.0) {
+		t.Fatalf("expected ExpenseTarget %d, got %d", domain.MoneyFromReais(30000.0), goal.ExpenseTarget)
 	}
 }
 
@@ -1379,11 +1379,11 @@ func TestSearchEntriesByPeriod(t *testing.T) {
 
 // seedPendingBills stores one pending bill per day of August 2026, alternating
 // categories, so a listing over the whole month exceeds the default page.
-func seedPendingBills(t *testing.T, store Store, userID string, days int) (total int64) {
+func seedPendingBills(t *testing.T, store Store, userID string, days int) (total domain.Money) {
 	t.Helper()
 	for day := 1; day <= days; day++ {
 		due := domain.NewCalendarDate(time.Date(2026, 8, day, 0, 0, 0, 0, time.UTC))
-		amount := int64(10_000 + day)
+		amount := domain.Money(10_000 + day)
 		category := "fornecedor_medicamentos"
 		if day%3 == 0 {
 			category = "emprestimo"
@@ -1432,13 +1432,13 @@ func TestListDueEntriesReturnsThePeriodWholeIgnoringLimit(t *testing.T) {
 	if env["truncated"] != false {
 		t.Fatal("nothing was omitted, truncated must be false")
 	}
-	var inAugust int64
+	var inAugust domain.Money
 	for day := 1; day <= 31; day++ {
-		inAugust += int64(10_000 + day)
+		inAugust += domain.Money(10_000 + day)
 	}
-	if got := env["total_expense"]; got != centavosToReais(inAugust) {
+	if got := env["total_expense"]; got != inAugust.Reais() {
 		t.Fatalf("total_expense = %v, want %v — the total must cover the period",
-			got, centavosToReais(inAugust))
+			got, inAugust.Reais())
 	}
 	if env["total_matching"] != 31 {
 		t.Fatalf("total_matching = %v, want 31", env["total_matching"])
@@ -1452,11 +1452,11 @@ func TestListDueEntriesBackstopAnnouncesItself(t *testing.T) {
 
 	store := NewInMemoryStore()
 	ctx := context.Background()
-	var total int64
+	var total domain.Money
 	// One day, many bills: comfortably past the backstop inside a single month.
 	due := domain.NewCalendarDate(time.Date(2026, 8, 10, 0, 0, 0, 0, time.UTC))
 	for i := range maxRangeEntries + 7 {
-		amount := int64(100 + i)
+		amount := domain.Money(100 + i)
 		total += amount
 		if err := store.SaveEntry(ctx, domain.FinancialEntry{
 			UserID: "u1", EntryID: domain.EntryID(fmt.Sprintf("b%04d", i)),
@@ -1486,8 +1486,8 @@ func TestListDueEntriesBackstopAnnouncesItself(t *testing.T) {
 		t.Fatal("a truncated result must carry a warning the model can relay")
 	}
 	// Even at the backstop the total still covers everything.
-	if env["total_expense"] != centavosToReais(total) {
-		t.Fatalf("total_expense = %v, want %v", env["total_expense"], centavosToReais(total))
+	if env["total_expense"] != total.Reais() {
+		t.Fatalf("total_expense = %v, want %v", env["total_expense"], total.Reais())
 	}
 }
 
@@ -1628,11 +1628,11 @@ func TestSearchEntriesCarriesTotalsForAPeriod(t *testing.T) {
 	if env["totals_available"] != true {
 		t.Fatal("search over a period must carry totals too")
 	}
-	var want int64
+	var want domain.Money
 	for day := 3; day <= 31; day += 3 {
-		want += int64(10_000 + day)
+		want += domain.Money(10_000 + day)
 	}
-	if env["total_expense"] != centavosToReais(want) {
-		t.Fatalf("total_expense = %v, want %v", env["total_expense"], centavosToReais(want))
+	if env["total_expense"] != want.Reais() {
+		t.Fatalf("total_expense = %v, want %v", env["total_expense"], want.Reais())
 	}
 }

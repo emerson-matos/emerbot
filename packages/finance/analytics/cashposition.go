@@ -49,7 +49,7 @@ func buildCashPosition(points []pkgfinance.CashFlowPoint, rates dailyRates, now 
 		return CashPosition{LowestProjectedDate: today, Commitments: CommitmentsUnknown}
 	}
 
-	var currentBalance int64
+	var currentBalance domain.Money
 	for _, p := range points {
 		if p.Date == today {
 			currentBalance = p.RunningBalance
@@ -76,10 +76,10 @@ func buildCashPosition(points []pkgfinance.CashFlowPoint, rates dailyRates, now 
 	// nextDay is an index rather than a pointer taken inside the loop: append
 	// may move the backing array, and a pointer into it would then address the
 	// old one. It is resolved once the series has stopped growing.
-	var expected int64
+	var expected domain.Money
 	nextDay := -1
 	for _, p := range points {
-		var extra int64
+		var extra domain.Money
 		if p.Date >= today {
 			extra = expectedExtraIncome(p, rates)
 			expected += extra
@@ -148,7 +148,7 @@ func commitmentCoverage(position CashPosition) CommitmentCoverage {
 // today's takings so far are already in the running balance, and a crediário
 // instalment falling due next Friday is both booked for that day and part of
 // what an average Friday receives.
-func expectedExtraIncome(p pkgfinance.CashFlowPoint, rates dailyRates) int64 {
+func expectedExtraIncome(p pkgfinance.CashFlowPoint, rates dailyRates) domain.Money {
 	date, err := domain.ParseDay(p.Date)
 	if err != nil {
 		return 0

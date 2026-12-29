@@ -1,3 +1,4 @@
+import { toReais } from "@/lib/money";
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -30,15 +31,15 @@ import { monthBars } from "@/lib/monthBars";
  * summary.TotalExpense covers every bill booked for the month.
  */
 const months = [
-  { month: "mai", revenue: 3600000, expense: 3600000 },
-  { month: "jun", revenue: 3600000, expense: 3600000 },
-  { month: "jul", revenue: 539496, expense: 1913095 },
+  { month: "mai", revenue: toReais(36000), expense: toReais(36000) },
+  { month: "jun", revenue: toReais(36000), expense: toReais(36000) },
+  { month: "jul", revenue: toReais(5394.96), expense: toReais(19130.95) },
 ];
 
 describe("monthBars", () => {
   it("stacks the month's projection on top of what it has sold", () => {
     // Projected to close at R$ 36.614,56 against R$ 5.394,96 booked.
-    const bars = monthBars(months, { actual: 539496, projected: 3661456 });
+    const bars = monthBars(months, { actual: toReais(5394.96), projected: toReais(36614.56) });
 
     const jul = bars[2];
     expect(jul.Faturamento).toBe(5394.96);
@@ -49,7 +50,7 @@ describe("monthBars", () => {
   });
 
   it("projects nothing for the months that have closed", () => {
-    const bars = monthBars(months, { actual: 539496, projected: 3661456 });
+    const bars = monthBars(months, { actual: toReais(5394.96), projected: toReais(36614.56) });
 
     // Drawing an amber segment on a finished month would invent a future for a
     // month that has none.
@@ -70,8 +71,8 @@ describe("monthBars", () => {
   it("never draws a segment below zero", () => {
     // A ledger with no trading history projects exactly what it sold, and a
     // negative segment would render as a bar growing down out of the axis.
-    expect(monthBars(months, { actual: 539496, projected: 539496 })[2]["Projeção"]).toBe(0);
-    expect(monthBars(months, { actual: 539496, projected: 400000 })[2]["Projeção"]).toBe(0);
+    expect(monthBars(months, { actual: toReais(5394.96), projected: toReais(5394.96) })[2]["Projeção"]).toBe(0);
+    expect(monthBars(months, { actual: toReais(5394.96), projected: toReais(4000) })[2]["Projeção"]).toBe(0);
   });
 });
 
@@ -84,7 +85,7 @@ describe("IncomeExpenseChart", () => {
       })),
     );
     useMonthlyAnalysis.mockReturnValue({
-      data: { projection: { actual: 539496, projected: 3661456 } },
+      data: { projection: { actual: toReais(5394.96), projected: toReais(36614.56) } },
     });
 
     const { container } = render(<IncomeExpenseChart />);

@@ -9,7 +9,7 @@ import {
   Combobox, ComboboxInput, ComboboxContent, ComboboxList, ComboboxItem, ComboboxEmpty,
 } from '@/components/ui/combobox'
 import { categoriesByType } from '@/lib/categories'
-import { amountToCents, entryFormErrors } from '@/lib/entry-form'
+import { parseAmountField, entryFormErrors } from '@/lib/entry-form'
 import { todayISO as today } from '@/lib/entries'
 import { useCategories, useCreateEntryMutation } from '../api/queries'
 import type { Category } from '../api/types'
@@ -59,7 +59,7 @@ export default function NovaTransacao() {
 
   // Validation lives in lib/entry-form so this page and the edit page cannot
   // disagree about what a valid lançamento is.
-  const amountCents = amountToCents(amount)
+  const parsedAmount = parseAmountField(amount)
   const formErrors = entryFormErrors({ type, description: desc, category, amount, date })
   const errors = {
     desc: formErrors.description,
@@ -100,7 +100,7 @@ export default function NovaTransacao() {
   }, [category, categoriesForType])
 
   async function submit() {
-    if (invalid || amountCents === null) {
+    if (invalid || parsedAmount === null) {
       setTouched({ desc: true, category: true, amount: true })
       return
     }
@@ -108,7 +108,7 @@ export default function NovaTransacao() {
     try {
       await createEntry.mutateAsync({
         date,
-        amount: amountCents,
+        amount: parsedAmount,
         category,
         type,
         description: desc.trim(),

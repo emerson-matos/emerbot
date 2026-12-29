@@ -93,7 +93,7 @@ func main() {
 	// Each line is one movement: positive is a debt, negative is a payment.
 	movements := []struct {
 		name   string
-		amount int64
+		amount domain.Money
 		date   domain.CalendarDate
 		desc   string
 	}{

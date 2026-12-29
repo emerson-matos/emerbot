@@ -64,7 +64,7 @@ func day(t *testing.T, s string) domain.CalendarDate {
 
 // mov builds a movement with a caller-chosen id, because a test that asserts
 // ordering cannot depend on a random ULID.
-func mov(t *testing.T, id, name, date string, amount int64) Movement {
+func mov(t *testing.T, id, name, date string, amount domain.Money) Movement {
 	t.Helper()
 	m, err := NewMovement(user, name, amount, day(t, date), "")
 	if err != nil {
@@ -85,7 +85,7 @@ func record(t *testing.T, s Store, m Movement) Debtor {
 
 // assertBalance checks the invariant the whole design rests on: the latest is
 // only a cache, so it must equal the sum of the movements it summarises.
-func assertBalance(t *testing.T, s Store, client string, want int64) {
+func assertBalance(t *testing.T, s Store, client string, want domain.Money) {
 	t.Helper()
 	ctx := context.Background()
 

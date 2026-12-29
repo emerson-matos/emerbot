@@ -316,7 +316,7 @@ func (n *Notifier) Run(ctx context.Context, kind RunKind) (Result, error) {
 	// crediário sale made this month but due next is missing from it entirely.
 	// Read the month's summary instead — TotalRevenue is sales only, on the
 	// transaction basis, which is exactly what a sales target is set against.
-	var revenue int64
+	var revenue domain.Money
 	if summaries, serr := n.store.MultiMonthlySummary(ctx, shared.FinanceLedgerID, []string{month}); serr != nil {
 		// Without the month's faturamento the goal alert cannot be evaluated
 		// honestly. Skipping it costs one notification; guessing from the
@@ -669,12 +669,12 @@ func billListMessages(bills []notifications.Bill, title string) []string {
 		return nil
 	}
 
-	var total int64
+	var total domain.Money
 	for _, b := range bills {
 		total += b.Amount
 	}
-	header := fmt.Sprintf("💸 *%s* (%d) — total R$ %s",
-		title, len(bills), notifications.FormatBRL(total))
+	header := fmt.Sprintf("💸 *%s* (%d) — total %s",
+		title, len(bills), total.BRL())
 	// Every chunk is measured against the same budget, so the reserve is the
 	// longest header any of them could carry — which is the first one on a day
 	// with a big total, and the continuation on a day with a small one. The part

@@ -247,4 +247,4 @@ func (s *InMemoryStore) timeline(userID, prefix string, keyOf func(Movement) str
 //
 // Both stores go through it: the DynamoDB one after its atomic ADD, which
 // cannot know the resulting balance while it is being written.
-func clearSince(balance int64) bool { return balance <= 0 }
+func clearSince(balance domain.Money) bool { return balance <= 0 }

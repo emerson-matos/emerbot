@@ -107,7 +107,7 @@ func withMethod(m string) entryOpt {
 }
 
 // entry builds a valid pending expense; opts adjust it.
-func entry(t *testing.T, id, txDate string, amount int64, opts ...entryOpt) domain.FinancialEntry {
+func entry(t *testing.T, id, txDate string, amount domain.Money, opts ...entryOpt) domain.FinancialEntry {
 	t.Helper()
 	now := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
 	e := domain.FinancialEntry{

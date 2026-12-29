@@ -1,13 +1,14 @@
+import { toReais } from "@/lib/money";
 import { describe, expect, it } from "vitest";
 import { cashWeekDays, cashWeekPeaks, cashWeekSeries, firstNegative } from "./cashWeek";
 import type { DayCash } from "@/api/types";
 
 const day = (date: string, o: Partial<DayCash> = {}): DayCash => ({
   date,
-  balance: 500000,
-  scheduledIn: 0,
-  scheduledOut: 0,
-  expectedIn: 0,
+  balance: toReais(5000),
+  scheduledIn: toReais(0),
+  scheduledOut: toReais(0),
+  expectedIn: toReais(0),
   ...o,
 });
 
@@ -15,14 +16,14 @@ const day = (date: string, o: Partial<DayCash> = {}): DayCash => ({
 const forecast: DayCash[] = [
   day("2026-08-03"),
   day("2026-08-04"),
-  day("2026-08-05", { scheduledIn: 30000, expectedIn: 95000, scheduledOut: 15000 }),
-  day("2026-08-06", { expectedIn: 118000 }),
-  day("2026-08-07", { expectedIn: 110000, scheduledOut: 62000 }),
-  day("2026-08-08", { expectedIn: 148000, scheduledOut: 850000, balance: -40000 }),
-  day("2026-08-09", { expectedIn: 60000 }),
-  day("2026-08-10", { expectedIn: 122000 }),
-  day("2026-08-11", { expectedIn: 119000 }),
-  day("2026-08-12", { expectedIn: 121000 }),
+  day("2026-08-05", { scheduledIn: toReais(300), expectedIn: toReais(950), scheduledOut: toReais(150) }),
+  day("2026-08-06", { expectedIn: toReais(1180) }),
+  day("2026-08-07", { expectedIn: toReais(1100), scheduledOut: toReais(620) }),
+  day("2026-08-08", { expectedIn: toReais(1480), scheduledOut: toReais(8500), balance: toReais(-400) }),
+  day("2026-08-09", { expectedIn: toReais(600) }),
+  day("2026-08-10", { expectedIn: toReais(1220) }),
+  day("2026-08-11", { expectedIn: toReais(1190) }),
+  day("2026-08-12", { expectedIn: toReais(1210) }),
 ];
 
 describe("cashWeekDays", () => {
@@ -55,7 +56,7 @@ describe("cashWeekDays", () => {
 
     // One bar, two parts: together they are what lands, and they stay
     // separable because only one of them is a fact.
-    expect(today.totalIn).toBe(125000);
+    expect(today.totalIn).toBe(1250);
   });
 
   it("has nothing to show for a month that has closed", () => {
@@ -79,21 +80,21 @@ describe("cashWeekPeaks", () => {
     // The 8th, where the R$ 8.500,00 payroll falls due.
     const { maxIn, maxOut, ceiling } = cashWeekPeaks(cashWeekDays(forecast, "2026-08-08"));
 
-    expect(maxIn).toBe(148000);
-    expect(maxOut).toBe(850000);
+    expect(maxIn).toBe(1480);
+    expect(maxOut).toBe(8500);
     // Side by side on one baseline, two bars are read as comparable whether or
     // not they are — so the bill and the takings share a scale, and the week's
     // R$ 8.500,00 payroll is what both are measured against.
-    expect(ceiling).toBe(850000);
+    expect(ceiling).toBe(8500);
   });
 
   it("takes the ceiling from the inflow when nothing big falls due", () => {
     const quietBills = cashWeekDays(
-      [day("2026-08-05", { expectedIn: 130000 }), day("2026-08-06", { scheduledOut: 4000 })],
+      [day("2026-08-05", { expectedIn: toReais(1300) }), day("2026-08-06", { scheduledOut: toReais(40) })],
       "2026-08-05",
     );
 
-    expect(cashWeekPeaks(quietBills).ceiling).toBe(130000);
+    expect(cashWeekPeaks(quietBills).ceiling).toBe(1300);
   });
 
   it("is zero throughout when nothing moves", () => {

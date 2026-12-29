@@ -296,8 +296,8 @@ func accumulateSummaries(summaries map[string]MonthlySummary, basis DateBasis, e
 // It does not filter by date — callers pass the entries of the period they
 // mean, and the period has to have been read on the transaction basis (see
 // DateBasis) for the total to be the month's real faturamento.
-func RevenueTotal(entries []domain.FinancialEntry) int64 {
-	var total int64
+func RevenueTotal(entries []domain.FinancialEntry) domain.Money {
+	var total domain.Money
 	for _, e := range entries {
 		if domain.IsRevenue(e) {
 			total += e.Amount
@@ -325,8 +325,8 @@ func RevenueByCategory(entries []domain.FinancialEntry, labels map[string]string
 // CashInTotal sums entradas de caixa: every inflow that has actually been
 // received, whatever its origin. Pending entries are excluded — money that has
 // not arrived is not cash.
-func CashInTotal(entries []domain.FinancialEntry) int64 {
-	var total int64
+func CashInTotal(entries []domain.FinancialEntry) domain.Money {
+	var total domain.Money
 	for _, e := range entries {
 		if e.Type == domain.EntryTypeIncome && CashDate(e) != nil {
 			total += e.Amount
@@ -410,19 +410,6 @@ func foldByCategory(entries []domain.FinancialEntry, labels map[string]string, k
 	return result
 }
 
-// reaisToCentavos converts a reais amount to integer centavos, rounding to the
-// nearest centavo to avoid float truncation (e.g. 19.99 → 1999, not 1998).
-func reaisToCentavos(reais float64) int64 {
-	if reais < 0 {
-		return -int64(-reais*100 + 0.5)
-	}
-	return int64(reais*100 + 0.5)
-}
-
-func centavosToReais(centavos int64) float64 {
-	return float64(centavos) / 100
-}
-
 // categoryToolPayload renders a per-category fold for the model: amounts in
 // reais, and the label beside the slug so a reply can name the category instead
 // of reading "venda_atacado" out loud.
@@ -433,7 +420,7 @@ func categoryToolPayload(cats []CategorySummary) []map[string]any {
 			"category": c.Category,
 			"label":    c.Label,
 			"type":     string(c.Type),
-			"total":    centavosToReais(c.Total),
+			"total":    c.Total.Reais(),
 			"count":    c.Count,
 		})
 	}
@@ -452,7 +439,7 @@ func entryToMap(e domain.FinancialEntry) map[string]any {
 	m := map[string]any{
 		"entry_id":    e.EntryID,
 		"type":        string(e.Type),
-		"amount":      centavosToReais(e.Amount),
+		"amount":      e.Amount.Reais(),
 		"category":    e.Category,
 		"description": e.Description,
 		"date":        e.TransactionDate.String(),

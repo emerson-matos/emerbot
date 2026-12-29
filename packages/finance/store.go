@@ -149,24 +149,24 @@ type MonthlySummary struct {
 	// TotalRevenue is FATURAMENTO: what the pharmacy sold, by RevenueDate,
 	// paid or not. Every performance indicator is measured against this one —
 	// goals, projections, period comparisons, growth, the AI's insights.
-	TotalRevenue int64
+	TotalRevenue domain.Money
 	// TotalCashIn is ENTRADAS DE CAIXA: money that actually arrived, by
 	// CashDate, whatever its origin. A loan is here and not in TotalRevenue.
 	// Used for cash-flow and liquidity readings, never for performance.
-	TotalCashIn int64
+	TotalCashIn domain.Money
 	// TotalCashOut is money that actually left, by CashDate. It pairs with
 	// TotalCashIn so callers can read real cash movement without mixing bases.
-	TotalCashOut int64
+	TotalCashOut domain.Money
 	// TotalExpectedIn is every inflow by EffectiveDate, pending receivables
 	// included — what the month is *expected* to bring in. Pairs with
 	// TotalExpense, which is on the same basis, to make ExpectedBalance.
-	TotalExpectedIn int64
+	TotalExpectedIn domain.Money
 	// TotalExpense is every outflow by EffectiveDate, pending bills included.
-	TotalExpense int64
+	TotalExpense domain.Money
 	// ExpectedBalance is TotalExpectedIn - TotalExpense: both sides on the
 	// EffectiveDate basis, so it is a forecast of the month, not a cash
 	// position. For cash, read TotalCashIn - TotalCashOut.
-	ExpectedBalance int64
+	ExpectedBalance domain.Money
 }
 
 // CategorySummary aggregates totals per category for a date range.
@@ -174,16 +174,16 @@ type CategorySummary struct {
 	Category string
 	Label    string
 	Type     domain.EntryType
-	Total    int64 // centavos
+	Total    domain.Money // centavos
 	Count    int
 }
 
 // CashFlowPoint represents a single day in the 30-day cash flow projection.
 type CashFlowPoint struct {
-	Date             string // "2026-07-12"
-	ProjectedIncome  int64  // centavos — income expected on this date
-	ProjectedExpense int64  // centavos — expenses expected on this date
-	RunningBalance   int64  // cumulative balance up to and including this date
+	Date             string       // "2026-07-12"
+	ProjectedIncome  domain.Money // centavos — income expected on this date
+	ProjectedExpense domain.Money // centavos — expenses expected on this date
+	RunningBalance   domain.Money // cumulative balance up to and including this date
 }
 
 // InsightSnapshot is a cached daily analysis persisted by the notifier as a

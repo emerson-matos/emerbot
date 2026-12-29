@@ -1,3 +1,4 @@
+import { toReais } from "@/lib/money";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeEntry } from "@/test/factories";
 import {
@@ -112,16 +113,16 @@ describe("formatPaidAt", () => {
 describe("netAmount", () => {
   it("adds income and subtracts expenses", () => {
     const total = netAmount([
-      makeEntry({ Type: "income", Amount: 5000 }),
-      makeEntry({ Type: "expense", Amount: 2000 }),
-      makeEntry({ Type: "expense", Amount: 500 }),
+      makeEntry({ Type: "income", Amount: toReais(50) }),
+      makeEntry({ Type: "expense", Amount: toReais(20) }),
+      makeEntry({ Type: "expense", Amount: toReais(5) }),
     ]);
 
-    expect(total).toBe(2500);
+    expect(total).toBe(25);
   });
 
   it("can go negative", () => {
-    expect(netAmount([makeEntry({ Type: "expense", Amount: 900 })])).toBe(-900);
+    expect(netAmount([makeEntry({ Type: "expense", Amount: toReais(9) })])).toBe(-9);
   });
 
   it("is zero for no entries", () => {
@@ -219,8 +220,8 @@ describe("bucketByUrgency", () => {
   });
 
   it("breaks a shared date on the larger amount", () => {
-    const small = makeEntry({ EntryID: "small", DueDate: today, Amount: 1000 });
-    const large = makeEntry({ EntryID: "large", DueDate: today, Amount: 90000 });
+    const small = makeEntry({ EntryID: "small", DueDate: today, Amount: toReais(10) });
+    const large = makeEntry({ EntryID: "large", DueDate: today, Amount: toReais(900) });
 
     const buckets = bucketByUrgency([small, large], today);
 
@@ -234,9 +235,9 @@ describe("bucketByUrgency", () => {
    */
   it("does not depend on the order the entries arrive in", () => {
     const entries = [
-      makeEntry({ EntryID: "a", DueDate: today, Amount: 500 }),
-      makeEntry({ EntryID: "b", DueDate: today, Amount: 500 }),
-      makeEntry({ EntryID: "c", DueDate: today, Amount: 500 }),
+      makeEntry({ EntryID: "a", DueDate: today, Amount: toReais(5) }),
+      makeEntry({ EntryID: "b", DueDate: today, Amount: toReais(5) }),
+      makeEntry({ EntryID: "c", DueDate: today, Amount: toReais(5) }),
       makeEntry({ EntryID: "d", DueDate: "2026-02-20" }),
       makeEntry({ EntryID: "e", DueDate: "2026-01-02", PaymentStatus: "pending" }),
     ];

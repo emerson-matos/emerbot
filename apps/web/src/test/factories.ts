@@ -1,3 +1,4 @@
+import { toReais } from "@/lib/money";
 import type { Category, Devedor, Entry, FiadoMovimento } from "@/api/types";
 
 /**
@@ -10,7 +11,7 @@ export function makeEntry(overrides: Partial<Entry> = {}): Entry {
     UserID: "user-1",
     EntryID: "entry-1",
     TransactionDate: "2026-02-05",
-    Amount: 1000,
+    Amount: toReais(10),
     Category: "venda_balcao",
     Type: "income",
     Description: "",
@@ -39,7 +40,7 @@ export function makeDevedor(overrides: Partial<Devedor> = {}): Devedor {
   return {
     cliente: "joao_silva",
     nome: "João Silva",
-    saldo: 34000,
+    saldo: toReais(340),
     desde: "2026-06-12",
     dias_em_aberto: 60,
     ...overrides,
@@ -57,7 +58,7 @@ export function makeMovimento(
     id: "01J0000000000000000000000A",
     cliente: "joao_silva",
     nome: "João Silva",
-    valor: 4000,
+    valor: toReais(40),
     data: "2026-08-10",
     descricao: "",
     ...overrides,

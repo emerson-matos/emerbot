@@ -1,6 +1,7 @@
 import { format, isValid, parseISO } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import type { Entry } from '../api/types'
+import type { Entry, Reais } from '../api/types'
+import { toReais } from '@/lib/money'
 
 // The pharmacy reasons about "hoje"/"este mês" in a single timezone —
 // America/Sao_Paulo, matching shared.PharmacyLocation on the backend — not
@@ -60,8 +61,8 @@ export function editEntryPath(e: Entry): string {
   return `/transacoes/${e.TransactionDate}/${e.EntryID}/editar`
 }
 
-export function netAmount(entries: Entry[]): number {
-  return entries.reduce((sum, e) => sum + (e.Type === 'income' ? e.Amount : -e.Amount), 0)
+export function netAmount(entries: Entry[]): Reais {
+  return toReais(entries.reduce((sum, e) => sum + (e.Type === 'income' ? e.Amount : -e.Amount), 0))
 }
 
 export type SortDirection = 'asc' | 'desc'

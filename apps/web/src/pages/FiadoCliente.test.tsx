@@ -1,3 +1,4 @@
+import { toReais } from '@/lib/money'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -28,10 +29,10 @@ function movimentosQuery(overrides: Record<string, unknown> = {}) {
       pages: [
         {
           movimentos: [
-            makeMovimento({ id: 'm1', valor: 4000, descricao: 'dipirona' }),
+            makeMovimento({ id: 'm1', valor: toReais(40), descricao: 'dipirona' }),
             makeMovimento({
               id: 'm2',
-              valor: -5000,
+              valor: toReais(-50),
               data: '2026-08-09',
               descricao: 'pagou em dinheiro',
             }),
@@ -226,7 +227,7 @@ describe('FiadoCliente', () => {
   it('mostra crédito sem inventar idade para ele', () => {
     renderPage(
       devedorQuery({
-        data: makeDevedor({ saldo: -5000, desde: null, dias_em_aberto: null }),
+        data: makeDevedor({ saldo: toReais(-50), desde: null, dias_em_aberto: null }),
       }),
     )
 
@@ -241,7 +242,7 @@ describe('FiadoCliente', () => {
   it('mostra a conta quitada sem chamar de dívida', () => {
     renderPage(
       devedorQuery({
-        data: makeDevedor({ saldo: 0, desde: null, dias_em_aberto: null }),
+        data: makeDevedor({ saldo: toReais(0), desde: null, dias_em_aberto: null }),
       }),
     )
 

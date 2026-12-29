@@ -211,7 +211,7 @@ func TestThirdOfAugustHasNothingToAlarmAbout(t *testing.T) {
 	var entries []domain.FinancialEntry
 	// July worked every day: R$1.500,00 on weekdays, R$700,00 at weekends.
 	for d := day(t, "2026-07-01").Time(); !d.After(day(t, "2026-07-31").Time()); d = d.AddDate(0, 0, 1) {
-		amount := int64(150000)
+		amount := domain.Money(150000)
 		if wd := d.Weekday(); wd == time.Saturday || wd == time.Sunday {
 			amount = 70000
 		}
@@ -290,14 +290,14 @@ func TestKPIsCoverTheDaysThatHaveArrived(t *testing.T) {
 		t.Fatalf("Assemble: %v", err)
 	}
 
-	if want := int64(20000); got.KPIs.Despesa != want {
+	if want := domain.Money(20000); got.KPIs.Despesa != want {
 		t.Errorf("Despesa = %d, want only what has left the account (%d)", got.KPIs.Despesa, want)
 	}
-	if want := int64(120000); got.KPIs.Resultado != want {
+	if want := domain.Money(120000); got.KPIs.Resultado != want {
 		t.Errorf("Resultado = %d, want the month running up (%d), not the whole bill list", got.KPIs.Resultado, want)
 	}
 	// The commitment is not lost, just moved out of the spend figure.
-	if want := int64(1600000); got.KPIs.DespesaAgendada != want {
+	if want := domain.Money(1600000); got.KPIs.DespesaAgendada != want {
 		t.Errorf("DespesaAgendada = %d, want what is booked for the rest of the month (%d)",
 			got.KPIs.DespesaAgendada, want)
 	}
@@ -349,7 +349,7 @@ func TestAReceberIsThePendingInflowOfTheMonth(t *testing.T) {
 	ctx := context.Background()
 	store := pkgfinance.NewInMemoryStore()
 
-	pendingIn := func(date, due string, amount int64) domain.FinancialEntry {
+	pendingIn := func(date, due string, amount domain.Money) domain.FinancialEntry {
 		e := sale(t, date, amount)
 		e.Category = "repasse_convenio"
 		e.Origin = ""
@@ -377,7 +377,7 @@ func TestAReceberIsThePendingInflowOfTheMonth(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Assemble: %v", err)
 	}
-	if want := int64(40000); got.KPIs.AReceber != want {
+	if want := domain.Money(40000); got.KPIs.AReceber != want {
 		t.Errorf("AReceber = %d, want the month's pending inflow (%d)", got.KPIs.AReceber, want)
 	}
 }

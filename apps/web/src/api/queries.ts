@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { addMonths, endOfMonth, format, startOfMonth } from "date-fns";
 import { CognitoAuthError } from "./types";
 import type {
+  Reais,
   CreateEntryInput,
   Entry,
   UpdateEntryInput,
@@ -245,7 +246,7 @@ export function useSaveGoalMutation(month: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: { revenue_target?: number; expense_target?: number }) =>
+    mutationFn: (data: { revenue_target?: Reais; expense_target?: Reais }) =>
       api.goals.save(month, data),
     onError: () => {
       toast.error("Não foi possível salvar a meta.");

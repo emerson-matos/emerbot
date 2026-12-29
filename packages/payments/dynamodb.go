@@ -293,7 +293,7 @@ func (r *DynamoDBRepository) marshalResult(result ImportResult) ([]map[string]ty
 		if err := add(sk, saleItem{
 			PK: r.pk(), SK: sk, Provider: string(s.Provider), SourceDate: sd,
 			SaleID: string(s.ID), ExternalID: s.ExternalID, SaleDate: s.SaleDate.String(),
-			GrossAmount: s.GrossAmount, NetAmount: s.NetAmount, FeeAmount: s.FeeAmount,
+			GrossAmount: int64(s.GrossAmount), NetAmount: int64(s.NetAmount), FeeAmount: int64(s.FeeAmount),
 			Method: string(s.Method), Brand: s.Brand, Installments: s.Installments,
 		}); err != nil {
 			return nil, nil, err
@@ -303,7 +303,7 @@ func (r *DynamoDBRepository) marshalResult(result ImportResult) ([]map[string]ty
 		sk := recvSK(rc.ExpectedDate, rc.SaleID, rc.InstallmentNumber)
 		if err := add(sk, recvItem{
 			PK: r.pk(), SK: sk, Provider: string(rc.Provider), SourceDate: sd,
-			SaleID: string(rc.SaleID), ExpectedDate: rc.ExpectedDate.String(), Amount: rc.Amount,
+			SaleID: string(rc.SaleID), ExpectedDate: rc.ExpectedDate.String(), Amount: int64(rc.Amount),
 			InstallmentNumber: rc.InstallmentNumber, InstallmentTotal: rc.InstallmentTotal,
 		}); err != nil {
 			return nil, nil, err
@@ -313,7 +313,7 @@ func (r *DynamoDBRepository) marshalResult(result ImportResult) ([]map[string]ty
 		sk := paySK(p.PaymentDate, p.SaleID, p.InstallmentNumber)
 		if err := add(sk, payItem{
 			PK: r.pk(), SK: sk, Provider: string(p.Provider), SourceDate: sd,
-			SaleID: string(p.SaleID), PaymentDate: p.PaymentDate.String(), Amount: p.Amount,
+			SaleID: string(p.SaleID), PaymentDate: p.PaymentDate.String(), Amount: int64(p.Amount),
 			InstallmentNumber: p.InstallmentNumber,
 		}); err != nil {
 			return nil, nil, err
@@ -391,7 +391,7 @@ func (r *DynamoDBRepository) ListSales(ctx context.Context, from, to domain.Cale
 		}
 		sales = append(sales, Sale{
 			ID: SaleID(it.SaleID), Provider: Provider(it.Provider), ExternalID: it.ExternalID,
-			SaleDate: date, GrossAmount: it.GrossAmount, NetAmount: it.NetAmount, FeeAmount: it.FeeAmount,
+			SaleDate: date, GrossAmount: domain.Money(it.GrossAmount), NetAmount: domain.Money(it.NetAmount), FeeAmount: domain.Money(it.FeeAmount),
 			Method: PaymentMethod(it.Method), Brand: it.Brand, Installments: it.Installments,
 		})
 	}
@@ -415,7 +415,7 @@ func (r *DynamoDBRepository) ListReceivables(ctx context.Context, from, to domai
 		}
 		recv = append(recv, ExpectedReceivable{
 			Provider: Provider(it.Provider), SaleID: SaleID(it.SaleID), ExpectedDate: date,
-			Amount: it.Amount, InstallmentNumber: it.InstallmentNumber, InstallmentTotal: it.InstallmentTotal,
+			Amount: domain.Money(it.Amount), InstallmentNumber: it.InstallmentNumber, InstallmentTotal: it.InstallmentTotal,
 		})
 	}
 	return recv, nil
@@ -437,7 +437,7 @@ func (r *DynamoDBRepository) ListPayments(ctx context.Context, from, to domain.C
 			return nil, fmt.Errorf("parse payment date: %w", err)
 		}
 		pays = append(pays, Payment{
-			Provider: Provider(it.Provider), SaleID: SaleID(it.SaleID), PaymentDate: date, Amount: it.Amount,
+			Provider: Provider(it.Provider), SaleID: SaleID(it.SaleID), PaymentDate: date, Amount: domain.Money(it.Amount),
 		})
 	}
 	return pays, nil

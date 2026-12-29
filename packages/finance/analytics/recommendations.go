@@ -110,14 +110,14 @@ func projectionMessage(projection Projection) string {
 		return "O ritmo atual deve fechar o mês muito próximo da meta. Manter o desempenho nas próximas semanas deve ser suficiente para alcançá-la."
 	case ProjWarning:
 		return fmt.Sprintf("O ritmo atual deve fechar o mês em torno de %s. Será necessário aumentar as vendas nas próximas semanas para alcançar %s.",
-			formatBRL(projection.Projected), formatBRL(projection.Target))
+			projection.Projected.BRL(), projection.Target.BRL())
 	default:
 		if projection.Coverage >= coverageOutOfReach {
 			return fmt.Sprintf("No ritmo atual o mês deve fechar em torno de %s. Será preciso uma aceleração consistente para alcançar %s.",
-				formatBRL(projection.Projected), formatBRL(projection.Target))
+				projection.Projected.BRL(), projection.Target.BRL())
 		}
 		return fmt.Sprintf("No ritmo atual o mês deve fechar em torno de %s. A meta de %s exige um desempenho muito acima do histórico recente.",
-			formatBRL(projection.Projected), formatBRL(projection.Target))
+			projection.Projected.BRL(), projection.Target.BRL())
 	}
 }
 

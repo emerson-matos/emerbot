@@ -48,7 +48,7 @@ func NewHandler(store Reader, loc *time.Location) *Handler {
 	return &Handler{store: store, loc: loc}
 }
 
-// devedorResponse is one line of the caderninho. Amounts are centavos and dates
+// devedorResponse is one line of the caderninho. Amounts are reais and dates
 // are "YYYY-MM-DD", like the rest of this API.
 type devedorResponse struct {
 	Cliente string `json:"cliente"`
@@ -56,7 +56,7 @@ type devedorResponse struct {
 	// Saldo is positive for a debt, zero for a settled account and negative for
 	// the client's credit. All three happen and none is an error, so the field
 	// carries the sign and the screen names the three cases.
-	Saldo int64 `json:"saldo"`
+	Saldo domain.Money `json:"saldo"`
 	// Desde is the day the balance left zero — null once there is no debt to
 	// date from.
 	Desde *string `json:"desde"`
@@ -70,19 +70,19 @@ type caderninhoResponse struct {
 	Devedores []devedorResponse `json:"devedores"`
 	// TotalEmAberto sums only what is owed. A client's credit is not a discount
 	// on what other people owe, so netting it in would understate the book.
-	TotalEmAberto int64 `json:"total_em_aberto"`
-	Count         int   `json:"count"`
+	TotalEmAberto domain.Money `json:"total_em_aberto"`
+	Count         int          `json:"count"`
 }
 
 // movimentoResponse is one line of a timeline. There is no "tipo": the sign of
 // valor is the type, and the UI reads it (ADR-027 §3).
 type movimentoResponse struct {
-	ID        string `json:"id"`
-	Cliente   string `json:"cliente"`
-	Nome      string `json:"nome"`
-	Valor     int64  `json:"valor"`
-	Data      string `json:"data"`
-	Descricao string `json:"descricao"`
+	ID        string       `json:"id"`
+	Cliente   string       `json:"cliente"`
+	Nome      string       `json:"nome"`
+	Valor     domain.Money `json:"valor"`
+	Data      string       `json:"data"`
+	Descricao string       `json:"descricao"`
 }
 
 // movimentosResponse is a page of a timeline. NextCursor is absent when the

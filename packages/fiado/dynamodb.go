@@ -185,7 +185,7 @@ func (s *DynamoDBStore) movementCopy(m Movement, sk string) movementItem {
 		Client:      m.Client,
 		Name:        m.Name,
 		MovementID:  m.ID,
-		Amount:      m.Amount,
+		Amount:      int64(m.Amount),
 		Date:        m.Date.String(),
 		Description: m.Description,
 		CreatedAt:   m.CreatedAt.UTC().Format(time.RFC3339),
@@ -516,7 +516,7 @@ func itemToMovement(item movementItem) (Movement, error) {
 		Name:        item.Name,
 		ID:          item.MovementID,
 		Date:        date,
-		Amount:      item.Amount,
+		Amount:      domain.Money(item.Amount),
 		Description: item.Description,
 		CreatedAt:   createdAt,
 	}, nil
@@ -527,7 +527,7 @@ func itemToDebtor(item debtorItem) (Debtor, error) {
 		UserID:  item.UserID,
 		Client:  item.Client,
 		Name:    item.Name,
-		Balance: item.Balance,
+		Balance: domain.Money(item.Balance),
 	}
 	if item.Since != "" {
 		since, err := domain.ParseCalendarDate(item.Since)

@@ -45,9 +45,9 @@ type Alert struct {
 // from an absence.
 type BillStatus struct {
 	DueTodayCount int
-	DueToday      int64
+	DueToday      domain.Money
 	OverdueCount  int
-	OverdueTotal  int64
+	OverdueTotal  domain.Money
 }
 
 // Quiet reports a day with no bill asking for anything: nothing falling due and
@@ -75,7 +75,7 @@ func Bills(entries []domain.FinancialEntry, today time.Time) BillStatus {
 // to send, like Alert.Text — Amount rides along so a caller can total or budget
 // a list of them without parsing its own copy back.
 type Bill struct {
-	Amount int64
+	Amount domain.Money
 	Text   string
 }
 
@@ -110,7 +110,7 @@ func billText(e domain.FinancialEntry) string {
 	if desc == "" {
 		desc = "Conta"
 	}
-	line := fmt.Sprintf("R$ %s — %s", FormatBRL(e.Amount), desc)
+	line := fmt.Sprintf("%s — %s", e.Amount.BRL(), desc)
 	if s := strings.TrimSpace(e.Supplier); s != "" && !strings.EqualFold(s, desc) {
 		line += " (" + s + ")"
 	}
@@ -173,19 +173,19 @@ func sameDay(a, b time.Time) bool {
 // The goal alert must fire on faturamento and never on entradas de caixa: a
 // loan landing in the account is not a month's target being met, and telling
 // someone otherwise is worse than saying nothing.
-func Evaluate(entries []domain.FinancialEntry, revenue int64, goal domain.Goal, today time.Time) []Alert {
+func Evaluate(entries []domain.FinancialEntry, revenue domain.Money, goal domain.Goal, today time.Time) []Alert {
 	var alerts []Alert
 
 	dueTodayBills, overdue := pendingBills(entries, today)
 
-	var dueToday int64
+	var dueToday domain.Money
 	for _, e := range dueTodayBills {
 		dueToday += e.Amount
 	}
 	if dueToday > 0 {
 		alerts = append(alerts, Alert{
 			Kind: KindDueToday,
-			Text: fmt.Sprintf("Pagamento de R$ %s vence hoje", FormatBRL(dueToday)),
+			Text: fmt.Sprintf("Pagamento de %s vence hoje", dueToday.BRL()),
 		})
 	}
 
@@ -226,21 +226,4 @@ func sortByEffectiveDateDesc(entries []domain.FinancialEntry) {
 	slices.SortStableFunc(entries, func(a, b domain.FinancialEntry) int {
 		return effectiveDate(b).Compare(effectiveDate(a))
 	})
-}
-
-// FormatBRL renders centavos as Brazilian currency digits ("2850000" ->
-// "28.500,00"), matching the webhook's money() helper. It is exported so the
-// notifier can total the day's bill list in the same wording the alert beside it
-// uses — the total and the lines under it disagreeing about a thousands
-// separator is the kind of detail that makes a reader distrust both.
-func FormatBRL(centavos int64) string {
-	if centavos < 0 {
-		centavos = -centavos
-	}
-	s := fmt.Sprintf("%d,%02d", centavos/100, centavos%100)
-	// Insert thousands separators into the integer part.
-	for i := len(s) - 6; i > 0; i -= 4 {
-		s = s[:i] + "." + s[i:]
-	}
-	return s
 }

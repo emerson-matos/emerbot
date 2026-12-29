@@ -89,7 +89,7 @@ type entryResponse struct {
 	TransactionDate                  string
 	DueDate                          *string
 	PaymentDate                      *string
-	Amount                           int64
+	Amount                           domain.Money
 	Category                         string
 	Description                      string
 	Supplier                         string
@@ -187,13 +187,13 @@ func (h *EntriesHandler) List(w http.ResponseWriter, r *http.Request) {
 }
 
 type createEntryRequest struct {
-	Date          string `json:"date"`   // "YYYY-MM-DD"
-	Amount        int64  `json:"amount"` // centavos
-	Category      string `json:"category"`
-	Type          string `json:"type"` // "expense" | "income"
-	Description   string `json:"description"`
-	DueDate       string `json:"due_date"`       // "YYYY-MM-DD" or ""
-	PaymentStatus string `json:"payment_status"` // "pending" | "paid"
+	Date          string       `json:"date"` // "YYYY-MM-DD"
+	Amount        domain.Money `json:"amount"`
+	Category      string       `json:"category"`
+	Type          string       `json:"type"` // "expense" | "income"
+	Description   string       `json:"description"`
+	DueDate       string       `json:"due_date"`       // "YYYY-MM-DD" or ""
+	PaymentStatus string       `json:"payment_status"` // "pending" | "paid"
 	// PaymentMethod is how it was paid or received, in the user's own words
 	// (ADR-026). Only meaningful on an entry that is already settled — on a
 	// pending one domain.Normalize drops it, the same as the payment date.
@@ -251,7 +251,7 @@ func (h *EntriesHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.Amount <= 0 {
-		httpx.Error(w, "amount must be positive (in centavos)", http.StatusBadRequest)
+		httpx.Error(w, "amount must be positive", http.StatusBadRequest)
 		return
 	}
 	if req.Category == "" {
@@ -364,13 +364,13 @@ func (h *EntriesHandler) Get(w http.ResponseWriter, r *http.Request) {
 // and a mistyped transaction date could not be corrected at all, since the
 // whole Date field was silently ignored.
 type updateEntryRequest struct {
-	Date          *string `json:"date"`   // "YYYY-MM-DD"
-	Amount        *int64  `json:"amount"` // centavos
-	Category      *string `json:"category"`
-	Type          *string `json:"type"` // "expense" | "income"
-	Description   *string `json:"description"`
-	DueDate       *string `json:"due_date"`       // "YYYY-MM-DD", or "" to clear
-	PaymentStatus *string `json:"payment_status"` // "pending" | "paid"
+	Date          *string       `json:"date"` // "YYYY-MM-DD"
+	Amount        *domain.Money `json:"amount"`
+	Category      *string       `json:"category"`
+	Type          *string       `json:"type"` // "expense" | "income"
+	Description   *string       `json:"description"`
+	DueDate       *string       `json:"due_date"`       // "YYYY-MM-DD", or "" to clear
+	PaymentStatus *string       `json:"payment_status"` // "pending" | "paid"
 	// PaymentMethod is how it was settled, free text (ADR-026). "" clears it.
 	// This is the field the "marcar como paga" dialog sends beside
 	// payment_status, so an entry usually gets its status and its method in the
@@ -397,7 +397,7 @@ var tooLongMethodMessage = fmt.Sprintf("payment_method must be at most %d charac
 func (req updateEntryRequest) apply(e *domain.FinancialEntry, loc *time.Location) error {
 	if req.Amount != nil {
 		if *req.Amount <= 0 {
-			return errors.New("amount must be positive (in centavos)")
+			return errors.New("amount must be positive")
 		}
 		e.Amount = *req.Amount
 	}

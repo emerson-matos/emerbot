@@ -32,8 +32,8 @@ func revenueComposition(entries []domain.FinancialEntry, labels map[string]strin
 // composition is the shared fold: one quantity, split by category, as amounts
 // and as whole percentages of the total.
 func composition(entries []domain.FinancialEntry, labels map[string]string, keep func(domain.FinancialEntry) bool) []CategoryComposition {
-	byCategory := map[string]int64{}
-	var total int64
+	byCategory := map[string]domain.Money{}
+	var total domain.Money
 	for _, e := range entries {
 		if !keep(e) {
 			continue

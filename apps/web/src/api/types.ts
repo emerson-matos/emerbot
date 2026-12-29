@@ -1,3 +1,10 @@
+/**
+ * An amount in reais, as the API sends it (ADR-032). Branded so a bare number —
+ * a count, a percentage, something still in centavos — does not pass for money.
+ * Anything computed goes back through `toReais` (lib/money).
+ */
+export type Reais = number & { readonly __unit: "reais" };
+
 import { CognitoAuthError } from "./cognito";
 import type { CognitoAuthResult } from "./cognito";
 
@@ -15,7 +22,7 @@ export interface Entry {
   UserID: string;
   EntryID: string;
   TransactionDate: string;
-  Amount: number;
+  Amount: Reais;
   Category: string;
   Type: "expense" | "income";
   Description: string;
@@ -73,7 +80,7 @@ export const incomeOriginLabels: Record<IncomeOrigin, string> = {
 
 export interface CreateEntryInput {
   date: string;
-  amount: number;
+  amount: Reais;
   category: string;
   type: "expense" | "income";
   description: string;
@@ -105,38 +112,38 @@ export type UpdateEntryInput = Partial<CreateEntryInput> & {
 export interface MonthlySummary {
   Month: string;
   /** FATURAMENTO: what was sold, by the day of each sale, paid or not. */
-  TotalRevenue: number;
+  TotalRevenue: Reais;
   /** ENTRADAS DE CAIXA: money that actually arrived, whatever its origin. */
-  TotalCashIn: number;
+  TotalCashIn: Reais;
   /** Money that actually left. Pairs with TotalCashIn for real cash movement. */
-  TotalCashOut: number;
+  TotalCashOut: Reais;
   /** Every inflow by effective date, pending receivables included. */
-  TotalExpectedIn: number;
-  TotalExpense: number;
+  TotalExpectedIn: Reais;
+  TotalExpense: Reais;
   /** TotalExpectedIn - TotalExpense: a forecast of the month, not a cash position. */
-  ExpectedBalance: number;
+  ExpectedBalance: Reais;
 }
 
 export interface CategorySummary {
   Category: string;
   Type: "expense" | "income";
-  Total: number;
+  Total: Reais;
   Count: number;
 }
 
 export interface CashFlowPoint {
   Date: string;
-  ProjectedIncome: number;
-  ProjectedExpense: number;
-  RunningBalance: number;
+  ProjectedIncome: Reais;
+  ProjectedExpense: Reais;
+  RunningBalance: Reais;
 }
 
 export interface Goal {
   UserID: string;
   Month: string;
   /** A faturamento target: measured against sales only, never cash in. */
-  RevenueTarget: number;
-  ExpenseTarget: number;
+  RevenueTarget: Reais;
+  ExpenseTarget: Reais;
 }
 
 // Where the daily WhatsApp messages go. There is nothing to configure — they
@@ -157,7 +164,7 @@ export interface Category {
 //
 // The whole analysis is computed in Go (packages/finance/analytics) so the
 // dashboard, the WhatsApp digest and the AI bot all describe a month the same
-// way. These types mirror that package's JSON — amounts are centavos.
+// way. These types mirror that package's JSON — amounts are reais.
 
 export type YearMonth = `${number}-${number}`;
 
@@ -213,8 +220,8 @@ export interface FinancialHealth {
 export type TrendDirection = "up" | "down" | "stable";
 
 export interface MonthTrend {
-  current: number;
-  previous: number;
+  current: Reais;
+  previous: Reais;
   change: number;
   direction: TrendDirection;
 }
@@ -270,7 +277,7 @@ export interface WeekdayStat {
    * Name it with lib/weekdays.
    */
   day: number;
-  avg: number;
+  avg: Reais;
   count: number;
   isToday: boolean;
   basis: ProjectionBasis;
@@ -279,13 +286,13 @@ export interface WeekdayStat {
 export interface DayHighlight {
   date: string;
   label: string;
-  amount: number;
+  amount: Reais;
 }
 
 export interface CashOutDay {
   date: string;
-  total: number;
-  items: { category: string; amount: number; count: number }[];
+  total: Reais;
+  items: { category: string; amount: Reais; count: number }[];
 }
 
 /**
@@ -297,7 +304,7 @@ export interface CashOutDay {
 export interface CategoryComposition {
   categoryId: string;
   categoryName: string;
-  amount: number;
+  amount: Reais;
   percentage: number;
 }
 
@@ -306,11 +313,11 @@ export interface CategoryComposition {
  * against — a month must not read as "goal reached" because a loan came in.
  */
 export interface GoalProgress {
-  revenueTarget: number;
-  revenueActual: number;
+  revenueTarget: Reais;
+  revenueActual: Reais;
   revenuePct: number;
-  expenseTarget: number;
-  expenseActual: number;
+  expenseTarget: Reais;
+  expenseActual: Reais;
   expensePct: number;
   daysRemaining: number;
   daysTotal: number;
@@ -322,24 +329,24 @@ export interface MonthlySnapshot {
   // Faturamento, the same basis as revenueTarget, so a bar and its target line
   // measure the same thing. They used to disagree: this read the broad income
   // total against a sales target.
-  revenue: number;
-  revenueTarget: number | null;
-  expense: number;
-  expenseTarget: number | null;
+  revenue: Reais;
+  revenueTarget: Reais | null;
+  expense: Reais;
+  expenseTarget: Reais | null;
   /**
    * Everything the month brought in minus everything it spent, loans and
    * aportes included — its result, not faturamento minus expense.
    */
-  balance: number;
+  balance: Reais;
 }
 
 export interface WeekComparison {
   /** Monday through today, and the whole of last week — totals for the chart. */
-  current: number;
-  previous: number;
+  current: Reais;
+  previous: Reais;
   pace: WeekPace;
-  projectedWeekly: number;
-  monthlyTarget: number;
+  projectedWeekly: Reais;
+  monthlyTarget: Reais;
   /**
    * The week so far, one entry per day that has happened, as getDay() numbers
    * (0 = Sunday). Name them with lib/weekdays — they used to arrive as
@@ -356,8 +363,8 @@ export interface WeekComparison {
  * reported "ritmo caiu" every morning, and 100% down on a Monday.
  */
 export interface WeekPace {
-  current: number;
-  previous: number;
+  current: Reais;
+  previous: Reais;
   /** Finished days of this week both sides cover; 0 on a Monday. */
   days: number;
   /**
@@ -516,23 +523,23 @@ export interface DayTarget {
    * missing half of an open one: `target` is a whole-day figure measured from
    * the morning, so without this there is no saying whether it was met.
    */
-  realized: number;
+  realized: Reais;
   /** time.Weekday / getDay(): 0 = Sunday. Name it with lib/weekdays. */
   day: number;
   /** What this weekday usually brings, over a whole day. */
-  historical: number;
+  historical: Reais;
   /**
    * What it has to bring to keep the month on its goal — never less than
    * `historical`. The ask is the greater of the gap's share and the weekday's
    * own rhythm: a target is a floor under the day, not a ceiling over it.
    */
-  target: number;
+  target: Reais;
   /**
    * `target` minus `historical`, so never negative on a day still ahead. On a
    * closed day it is `realized` against `historical` and may be either way —
    * that is a result, not an ask.
    */
-  delta: number;
+  delta: Reais;
   deltaPercent: number;
   /** Never below 1: 1.08 asks for 8% above the usual rhythm, 1 asks for it exactly. */
   factor: number;
@@ -552,19 +559,19 @@ export type ProjectionStatus =
   (typeof ProjectionStatus)[keyof typeof ProjectionStatus];
 
 export interface Projection {
-  actual: number;
-  remaining: number;
-  projected: number;
-  target: number;
+  actual: Reais;
+  remaining: Reais;
+  projected: Reais;
+  target: Reais;
   /**
    * Where the month lands if every day still to come sells what `plan` asks of
    * it, as against `projected` — where it lands if they merely trade as usual.
    * Never below `projected`: with the ask floored at the weekday average, the
    * plan cannot close the month worse than doing nothing differently would.
    */
-  plannedClose: number;
+  plannedClose: Reais;
   /** What the projection still misses the target by; 0 once it clears it. */
-  gap: number;
+  gap: Reais;
   onTrack: boolean;
   daysRemaining: number;
   /**
@@ -602,8 +609,8 @@ export interface Projection {
 export interface ProjectionExperiment {
   current: {
     available: boolean;
-    official: number;
-    experimental: number;
+    official: Reais;
+    experimental: Reais;
     recentFactor: number;
     observations: number;
   };
@@ -615,12 +622,12 @@ export interface ProjectionExperiment {
     samples: Array<{
       month: string;
       cutoffDay: number;
-      actualClose: number;
-      official: number;
-      experimental: number;
+      actualClose: Reais;
+      official: Reais;
+      experimental: Reais;
     }>;
-    officialMae: number;
-    regimeMae: number;
+    officialMae: Reais;
+    regimeMae: Reais;
     officialWins: number;
     regimeWins: number;
     /**
@@ -634,7 +641,7 @@ export interface ProjectionExperiment {
        * they have to stay the same scale; name it with lib/weekdays.
        */
       day: number;
-      mae: number;
+      mae: Reais;
       observations: number;
     }>;
   };
@@ -677,10 +684,10 @@ export interface Recommendation {
  * a month opened.
  */
 export interface CashPosition {
-  currentBalance: number;
-  endOfMonthProjection: number;
+  currentBalance: Reais;
+  endOfMonthProjection: Reais;
   daysUntilNegative: number | null;
-  lowestProjected: number;
+  lowestProjected: Reais;
   lowestProjectedDate: string;
   /**
    * Whether there was any trading history to credit the days ahead with. False
@@ -722,16 +729,16 @@ export interface DayCash {
    * plus the receipts the days from today on are expected to bring on top of
    * what they have booked. Same basis as `endOfMonthProjection`.
    */
-  balance: number;
-  scheduledIn: number;
-  scheduledOut: number;
+  balance: Reais;
+  scheduledIn: Reais;
+  scheduledOut: Reais;
   /**
    * What an ordinary day of that weekday still brings beyond what it has
    * booked; 0 when the day has already booked more than its weekday usually
    * receives, and 0 when there is no trading history at all —
    * `expectsReceipts` is what tells those two apart.
    */
-  expectedIn: number;
+  expectedIn: Reais;
 }
 
 export interface Analysis {
@@ -751,25 +758,25 @@ export interface Analysis {
    */
   kpis: {
     /** What came in minus what went out, over the days so far. */
-    resultado: number;
+    resultado: Reais;
     /** What the pharmacy sold this month. Every performance reading uses this. */
-    faturamento: number;
+    faturamento: Reais;
     /** Every centavo that actually arrived — loans and aportes included. */
-    entradasCaixa: number;
+    entradasCaixa: Reais;
     /** What has actually left the account so far. */
-    despesa: number;
+    despesa: Reais;
     /**
      * Booked for the days still to come. A commitment, not a spend: render it
      * beside `despesa`, never added into it — the whole month's bills are
      * booked on the 1st, and counting them as money gone reported a month as
      * lost on its 3rd day.
      */
-    despesaAgendada: number;
+    despesaAgendada: Reais;
     /**
      * Inflows still pending whose effective date falls in the month, due or
      * not yet — what the "A Receber" card shows.
      */
-    aReceber: number;
+    aReceber: Reais;
     // No "days remaining" or "last month up to today" here: they are
     // `period.daysRemaining` and `trends.faturamento` (whose current/previous
     // are both months over the same finished days). They used to be derived a
@@ -816,9 +823,9 @@ export interface Sale {
   provider: string;
   external_id: string;
   sale_date: string;
-  gross_amount: number;
-  net_amount: number;
-  fee_amount: number;
+  gross_amount: Reais;
+  net_amount: Reais;
+  fee_amount: Reais;
   method: PaymentMethod;
   brand: string;
   installments: number;
@@ -828,32 +835,32 @@ export interface ExpectedReceivable {
   provider: string;
   sale_id: string;
   expected_date: string;
-  amount: number;
+  amount: Reais;
   installment_number: number;
   installment_total: number;
 }
 
 export interface SalesResponse {
   sales: Sale[];
-  totals: { gross: number; net: number; fee: number };
-  by_method: Record<string, number> | null;
+  totals: { gross: Reais; net: Reais; fee: Reais };
+  by_method: Record<string, Reais> | null;
   from: string;
   to: string;
 }
 
 export interface ReceivablesResponse {
   receivables: ExpectedReceivable[];
-  total: number;
+  total: Reais;
   from: string;
   to: string;
 }
 
 export interface PaymentForecastPoint {
   date: string;
-  projected_income: number;
-  projected_receivable: number;
-  projected_expense: number;
-  running_balance: number;
+  projected_income: Reais;
+  projected_receivable: Reais;
+  projected_expense: Reais;
+  running_balance: Reais;
 }
 
 export interface ForecastResponse {
@@ -865,7 +872,7 @@ export interface ForecastResponse {
 //
 // Controle interno, à parte do razão: nada aqui é faturamento, caixa nem
 // previsto, e nenhuma métrica do painel enxerga estes valores (ADR-027).
-// Amounts are centavos and dates are "YYYY-MM-DD", como no resto da API.
+// Amounts are reais and dates are "YYYY-MM-DD", como no resto da API.
 
 /** A foto de uma conta do caderninho: quanto a pessoa deve *agora*. */
 export interface Devedor {
@@ -878,7 +885,7 @@ export interface Devedor {
    * dela (pagou mais do que devia) — os dois acontecem e nenhum é erro, então
    * a tela nomeia os três casos em vez de assumir dívida.
    */
-  saldo: number;
+  saldo: Reais;
   /**
    * O dia em que o saldo saiu de zero — "está devendo sem parar desde X", não
    * "a compra mais antiga em aberto". Vem null quando não há dívida, porque o
@@ -899,7 +906,7 @@ export interface Devedor {
 export interface CaderninhoResponse {
   /** Ordenado por saldo desc: quem deve mais primeiro. */
   devedores: Devedor[];
-  total_em_aberto: number;
+  total_em_aberto: Reais;
   count: number;
 }
 
@@ -918,7 +925,7 @@ export interface FiadoMovimento {
   id: string;
   cliente: string;
   nome: string;
-  valor: number;
+  valor: Reais;
   data: string;
   descricao: string;
 }

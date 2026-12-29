@@ -1,3 +1,4 @@
+import { toReais } from '@/lib/money'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
@@ -40,7 +41,7 @@ function loaded(overrides: Partial<Entry> = {}) {
       Type: 'expense',
       Category: 'aluguel',
       Description: 'Aluguel da loja',
-      Amount: 250000,
+      Amount: toReais(2500),
       TransactionDate: '2026-07-10',
       PaymentStatus: 'pending',
       ...overrides,
@@ -124,7 +125,7 @@ describe('EditarTransacao', () => {
     fireEvent.change(screen.getByLabelText('Valor (R$)'), { target: { value: '99.90' } })
     fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
 
-    expect(mutateAsync).toHaveBeenCalledWith({ amount: 9990 })
+    expect(mutateAsync).toHaveBeenCalledWith({ amount: toReais(99.90) })
   })
 
   it('refuses to save an amount that is not a positive number', () => {

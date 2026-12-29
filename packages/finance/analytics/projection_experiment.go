@@ -25,25 +25,25 @@ type ProjectionExperiment struct {
 }
 
 type ExperimentEstimate struct {
-	Available    bool    `json:"available"`
-	Official     int64   `json:"official"`
-	Experimental int64   `json:"experimental"`
-	RecentFactor float64 `json:"recentFactor"`
-	Observations int     `json:"observations"`
+	Available    bool         `json:"available"`
+	Official     domain.Money `json:"official"`
+	Experimental domain.Money `json:"experimental"`
+	RecentFactor float64      `json:"recentFactor"`
+	Observations int          `json:"observations"`
 }
 
 type ExperimentSample struct {
-	Month        string `json:"month"`
-	CutoffDay    int    `json:"cutoffDay"`
-	ActualClose  int64  `json:"actualClose"`
-	Official     int64  `json:"official"`
-	Experimental int64  `json:"experimental"`
+	Month        string       `json:"month"`
+	CutoffDay    int          `json:"cutoffDay"`
+	ActualClose  domain.Money `json:"actualClose"`
+	Official     domain.Money `json:"official"`
+	Experimental domain.Money `json:"experimental"`
 }
 
 type ExperimentBacktest struct {
 	Samples       []ExperimentSample       `json:"samples"`
-	OfficialMAE   int64                    `json:"officialMae"`
-	RegimeMAE     int64                    `json:"regimeMae"`
+	OfficialMAE   domain.Money             `json:"officialMae"`
+	RegimeMAE     domain.Money             `json:"regimeMae"`
 	OfficialWins  int                      `json:"officialWins"`
 	RegimeWins    int                      `json:"regimeWins"`
 	WeekdayErrors []ExperimentWeekdayError `json:"weekdayErrors"`
@@ -54,7 +54,7 @@ type ExperimentBacktest struct {
 // baseline that already includes the day's own sale.
 type ExperimentWeekdayError struct {
 	Day          time.Weekday `json:"day"`
-	MAE          int64        `json:"mae"`
+	MAE          domain.Money `json:"mae"`
 	Observations int          `json:"observations"`
 }
 
@@ -113,8 +113,8 @@ func BuildProjectionExperiment(entries []domain.FinancialEntry, now time.Time) P
 	}
 
 	for _, sample := range backtest.Samples {
-		officialErr := absInt64(sample.Official - sample.ActualClose)
-		regimeErr := absInt64(sample.Experimental - sample.ActualClose)
+		officialErr := (sample.Official - sample.ActualClose).Abs()
+		regimeErr := (sample.Experimental - sample.ActualClose).Abs()
 		backtest.OfficialMAE += officialErr
 		backtest.RegimeMAE += regimeErr
 		switch {
@@ -124,7 +124,7 @@ func BuildProjectionExperiment(entries []domain.FinancialEntry, now time.Time) P
 			backtest.RegimeWins++
 		}
 	}
-	if n := int64(len(backtest.Samples)); n > 0 {
+	if n := domain.Money(len(backtest.Samples)); n > 0 {
 		backtest.OfficialMAE /= n
 		backtest.RegimeMAE /= n
 	}
@@ -141,7 +141,7 @@ func BuildProjectionExperiment(entries []domain.FinancialEntry, now time.Time) P
 // that is what would put a day inside its own baseline.
 func weekdayForecastErrors(entries []domain.FinancialEntry, now time.Time) []ExperimentWeekdayError {
 	type total struct {
-		error int64
+		error domain.Money
 		count int
 	}
 	var totals [daysInWeek]total
@@ -155,7 +155,7 @@ func weekdayForecastErrors(entries []domain.FinancialEntry, now time.Time) []Exp
 		}
 		actual := revenueOnDate(entries, domain.NewCalendarDate(day))
 		bucket := &totals[int(day.Weekday())]
-		bucket.error += absInt64(actual - baseline)
+		bucket.error += (actual - baseline).Abs()
 		bucket.count++
 	}
 
@@ -165,7 +165,7 @@ func weekdayForecastErrors(entries []domain.FinancialEntry, now time.Time) []Exp
 			continue
 		}
 		errors = append(errors, ExperimentWeekdayError{
-			Day: time.Weekday(day), MAE: total.error / int64(total.count), Observations: total.count,
+			Day: time.Weekday(day), MAE: total.error / domain.Money(total.count), Observations: total.count,
 		})
 	}
 	return errors
@@ -185,7 +185,7 @@ func estimateAt(entries []domain.FinancialEntry, month string, now time.Time) Ex
 		// answer, and a bare zero cannot be told from "no history at all".
 		return ExperimentEstimate{Official: official, Observations: observations}
 	}
-	// Keyed, because Official and Experimental are both int64 and the whole
+	// Keyed, because Official and Experimental are both domain.Money and the whole
 	// point of this type is telling those two numbers apart — an unkeyed
 	// literal would swap them on a field reorder and still compile.
 	return ExperimentEstimate{
@@ -198,7 +198,7 @@ func estimateAt(entries []domain.FinancialEntry, month string, now time.Time) Ex
 }
 
 // experimental prices the same close at the recent regime's factor.
-func experimental(rates dailyRates, factor float64, clock monthClock, actual, todayRevenue int64, asOf int) int64 {
+func experimental(rates dailyRates, factor float64, clock monthClock, actual, todayRevenue domain.Money, asOf int) domain.Money {
 	_, close := projectedClose(rates, factor, clock, actual, todayRevenue, asOf)
 	return close
 }
@@ -208,7 +208,7 @@ func recentFactor(entries []domain.FinancialEntry, rates dailyRates, from, to do
 	if start.Before(from.Time()) {
 		start = from.Time()
 	}
-	amounts := map[string]int64{}
+	amounts := map[string]domain.Money{}
 	for _, entry := range entries {
 		if domain.IsRevenue(entry) && within(entry.TransactionDate, domain.NewCalendarDate(start), to) {
 			amounts[entry.TransactionDate.String()] += entry.Amount
@@ -240,11 +240,11 @@ func recentFactor(entries []domain.FinancialEntry, rates dailyRates, from, to do
 // so requires a slice already scoped to a single month, which is true of
 // Build's inputs and emphatically false here — the experiment holds five months
 // at once, and matching by number is precisely the bug this file was fixed for.
-func revenueInMonthThrough(entries []domain.FinancialEntry, clock monthClock, through int) int64 {
+func revenueInMonthThrough(entries []domain.FinancialEntry, clock monthClock, through int) domain.Money {
 	if through <= 0 {
 		return 0
 	}
-	var total int64
+	var total domain.Money
 	for _, entry := range entries {
 		if domain.IsRevenue(entry) && within(entry.TransactionDate, domain.NewCalendarDate(clock.first), domain.NewCalendarDate(clock.dayOf(through))) {
 			total += entry.Amount
@@ -253,19 +253,12 @@ func revenueInMonthThrough(entries []domain.FinancialEntry, clock monthClock, th
 	return total
 }
 
-func revenueOnDate(entries []domain.FinancialEntry, date domain.CalendarDate) int64 {
-	var total int64
+func revenueOnDate(entries []domain.FinancialEntry, date domain.CalendarDate) domain.Money {
+	var total domain.Money
 	for _, entry := range entries {
 		if domain.IsRevenue(entry) && entry.TransactionDate.String() == date.String() {
 			total += entry.Amount
 		}
 	}
 	return total
-}
-
-func absInt64(value int64) int64 {
-	if value < 0 {
-		return -value
-	}
-	return value
 }

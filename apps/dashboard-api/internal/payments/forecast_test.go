@@ -67,7 +67,7 @@ func TestCombineForecastCountsEveryReceivable(t *testing.T) {
 
 	points := combineForecast(base, recv)
 
-	var totalReceivable int64
+	var totalReceivable domain.Money
 	for _, p := range points {
 		totalReceivable += p.ProjectedReceivable
 	}

@@ -145,7 +145,7 @@ type FinancialEntry struct {
 	TransactionDate CalendarDate
 	DueDate         *CalendarDate
 	PaymentDate     *CalendarDate
-	Amount          int64
+	Amount          Money
 	Category        string
 	Description     string
 	Supplier        string
@@ -186,7 +186,7 @@ type NewFinancialEntryInput struct {
 	TransactionDate CalendarDate
 	DueDate         *CalendarDate
 	PaymentDate     *CalendarDate
-	Amount          int64
+	Amount          Money
 	Category        string
 	Description     string
 	Supplier        string
@@ -307,8 +307,8 @@ func (e FinancialEntry) Validate() error {
 type Goal struct {
 	UserID        string
 	Month         string
-	RevenueTarget int64
-	ExpenseTarget int64
+	RevenueTarget Money
+	ExpenseTarget Money
 }
 
 // There is deliberately no money formatter on the domain type. The one that
