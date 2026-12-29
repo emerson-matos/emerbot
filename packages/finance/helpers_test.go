@@ -52,7 +52,7 @@ func TestClampLimit(t *testing.T) {
 }
 
 func TestReaisToCentavosRoundsRatherThanTruncating(t *testing.T) {
-	cases := map[float64]int64{
+	cases := map[float64]domain.Money{
 		19.99:  1999, // float truncation would give 1998
 		0.1:    10,
 		0:      0,
@@ -63,15 +63,15 @@ func TestReaisToCentavosRoundsRatherThanTruncating(t *testing.T) {
 		-0.1:   -10,
 	}
 	for in, want := range cases {
-		if got := reaisToCentavos(in); got != want {
-			t.Fatalf("reaisToCentavos(%v) = %d, want %d", in, got, want)
+		if got := domain.MoneyFromReais(in); got != want {
+			t.Fatalf("domain.MoneyFromReais(%v) = %d, want %d", in, got, want)
 		}
 	}
 }
 
 func TestCentavosToReaisRoundTrip(t *testing.T) {
-	for _, centavos := range []int64{0, 1, 99, 100, 1999, 1234567} {
-		if got := reaisToCentavos(centavosToReais(centavos)); got != centavos {
+	for _, centavos := range []domain.Money{0, 1, 99, 100, 1999, 1234567} {
+		if got := domain.MoneyFromReais(centavos.Reais()); got != centavos {
 			t.Fatalf("round trip of %d centavos gave %d", centavos, got)
 		}
 	}
@@ -105,12 +105,12 @@ func TestRevenueAndCashInDiverge(t *testing.T) {
 	entries := []domain.FinancialEntry{sale, convenio, loan, aporte, unpaidSale, expense}
 
 	// 50000 + 30000 + 20000 — the unpaid sale counts, the loan and aporte don't.
-	if got, want := RevenueTotal(entries), int64(100000); got != want {
+	if got, want := RevenueTotal(entries), domain.Money(100000); got != want {
 		t.Errorf("RevenueTotal = %d, want %d (sales only, paid or not)", got, want)
 	}
 	// 50000 + 30000 + 10000000 + 700000 — the loan and aporte count, the unpaid
 	// sale doesn't.
-	if got, want := CashInTotal(entries), int64(10780000); got != want {
+	if got, want := CashInTotal(entries), domain.Money(10780000); got != want {
 		t.Errorf("CashInTotal = %d, want %d (every inflow received, sale or not)", got, want)
 	}
 }

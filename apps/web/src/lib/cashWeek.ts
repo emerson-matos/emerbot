@@ -166,10 +166,10 @@ export function cashWeekSeries(days: CashWeekDay[]): CashWeekBar[] {
       full: `${WEEKDAY_FULL[weekday]}, ${day.date.slice(8)}/${day.date.slice(5, 7)}`,
       isToday: day.isToday,
       isPast: day.isPast,
-      "Entrada lançada": day.scheduledIn / 100,
-      "Entrada esperada": day.expectedIn / 100,
-      "Saída": day.scheduledOut / 100,
-      "Saldo projetado": day.balance / 100,
+      "Entrada lançada": day.scheduledIn,
+      "Entrada esperada": day.expectedIn,
+      "Saída": day.scheduledOut,
+      "Saldo projetado": day.balance,
     };
   });
 }

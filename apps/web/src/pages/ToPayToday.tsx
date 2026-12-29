@@ -5,6 +5,7 @@ import KpiCard, { KpiCardContent, KpiCardActions, toneVar } from '@/components/K
 import { Button } from '@/components/ui/button'
 import MarkPaidDialog from '@/components/payments/MarkPaidDialog'
 import { useEntries, useMarkPaidMutation } from '../api/queries'
+import { sumReais } from '@/lib/money'
 
 export default function ToPayToday() {
   const today = todayISO()
@@ -20,7 +21,7 @@ export default function ToPayToday() {
   // which is the basis GET /entries?from&to ranges over.
   const entries = entriesQuery.data?.entries ?? []
   const pendingToday = entries.filter(e => e.Type === 'expense' && e.PaymentStatus === 'pending')
-  const payableToday = pendingToday.reduce((sum, e) => sum + e.Amount, 0)
+  const payableToday = sumReais(pendingToday.map(e => e.Amount))
 
   // One question for the whole batch: quitting the day's bills one by one is
   // exactly what this button exists to avoid, so asking the form of payment per

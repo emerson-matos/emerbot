@@ -67,9 +67,9 @@ type Sale struct {
 	Provider     Provider
 	ExternalID   string
 	SaleDate     domain.CalendarDate
-	GrossAmount  int64
-	NetAmount    int64
-	FeeAmount    int64
+	GrossAmount  domain.Money
+	NetAmount    domain.Money
+	FeeAmount    domain.Money
 	Method       PaymentMethod
 	Brand        string
 	Installments int
@@ -81,7 +81,7 @@ type ExpectedReceivable struct {
 	Provider          Provider
 	SaleID            SaleID
 	ExpectedDate      domain.CalendarDate
-	Amount            int64
+	Amount            domain.Money
 	InstallmentNumber int
 	InstallmentTotal  int
 }
@@ -95,7 +95,7 @@ type Payment struct {
 	Provider          Provider
 	SaleID            SaleID
 	PaymentDate       domain.CalendarDate
-	Amount            int64
+	Amount            domain.Money
 	InstallmentNumber int
 }
 
@@ -157,7 +157,7 @@ func (p Payment) Validate() error {
 // separator, e.g. "108.96") to integer centavos, rounding half-up on any digits
 // beyond the second so no centavo is silently truncated. It parses the integer
 // and fractional parts directly rather than going through float64.
-func ParseCentavos(s string) (int64, error) {
+func ParseCentavos(s string) (domain.Money, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return 0, nil
@@ -200,5 +200,5 @@ func ParseCentavos(s string) (int64, error) {
 	if neg {
 		total = -total
 	}
-	return total, nil
+	return domain.Money(total), nil
 }

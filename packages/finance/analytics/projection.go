@@ -32,7 +32,7 @@ import (
 // rates price the days still to come, and they come from the trailing weeks
 // rather than from the analysed month — see projectionRates for why a month's
 // own first days cannot price themselves.
-func buildProjection(rates dailyRates, goals GoalProgress, clock monthClock, todayRevenue int64) Projection {
+func buildProjection(rates dailyRates, goals GoalProgress, clock monthClock, todayRevenue domain.Money) Projection {
 	// A closed month says so before the rates are consulted at all. Its window is
 	// full of trading, so asking them would report "janela" over a Projected that
 	// is the month's realised faturamento and nothing else — and it lets callers
@@ -80,10 +80,10 @@ func buildProjection(rates dailyRates, goals GoalProgress, clock monthClock, tod
 // projectedClose is the shared arithmetic behind the official forecast and an
 // experimental one. factor changes only the expectation for days still ahead;
 // what today has already sold is never multiplied or counted twice.
-func projectedClose(rates dailyRates, factor float64, clock monthClock, actual, todayRevenue int64, asOf int) (remaining, projected int64) {
+func projectedClose(rates dailyRates, factor float64, clock monthClock, actual, todayRevenue domain.Money, asOf int) (remaining, projected domain.Money) {
 	projected = actual
 	for day := asOf; clock.inProgress && day <= clock.total; day++ {
-		expected := roundToInt64(float64(rates.avg[int(clock.weekdayOf(day))]) * factor)
+		expected := roundToMoney(float64(rates.avg[int(clock.weekdayOf(day))]) * factor)
 		if day == asOf {
 			expected = max(0, expected-todayRevenue)
 		}
@@ -116,7 +116,7 @@ func projectedClose(rates dailyRates, factor float64, clock monthClock, actual, 
 // There is exactly one plan per analysis, and it is what makes today's ask and
 // any other day's slices of one distribution rather than rival forecasts — see
 // the Plan type for the invariant that follows from it.
-func newPlan(rates dailyRates, projection Projection, basis ProjectionBasis, clock monthClock, todayRevenue int64) Plan {
+func newPlan(rates dailyRates, projection Projection, basis ProjectionBasis, clock monthClock, todayRevenue domain.Money) Plan {
 	if !clock.inProgress {
 		return Plan{State: DayTargetClosedMonth}
 	}
@@ -124,7 +124,7 @@ func newPlan(rates dailyRates, projection Projection, basis ProjectionBasis, clo
 		return Plan{State: DayTargetNoGoal}
 	}
 
-	var totalHistAvg int64
+	var totalHistAvg domain.Money
 	for day := clock.today; day <= clock.total; day++ {
 		totalHistAvg += rates.avg[int(clock.weekdayOf(day))]
 	}
@@ -170,13 +170,13 @@ func newPlan(rates dailyRates, projection Projection, basis ProjectionBasis, clo
 // today, when it has already sold more than its weekday usually brings. Projected
 // counts what the till actually holds there; the plan still asks for a whole
 // ordinary day, and a projection must never fall below takings already banked.
-func (p Projection) plannedClose(rates dailyRates, clock monthClock, todayRevenue int64) int64 {
+func (p Projection) plannedClose(rates dailyRates, clock monthClock, todayRevenue domain.Money) domain.Money {
 	if p.Plan.State != DayTargetOK {
 		return p.Projected
 	}
-	var asked int64
+	var asked domain.Money
 	for day := clock.today; day <= clock.total; day++ {
-		asked += roundToInt64(float64(rates.avg[int(clock.weekdayOf(day))]) * p.Plan.Factor)
+		asked += roundToMoney(float64(rates.avg[int(clock.weekdayOf(day))]) * p.Plan.Factor)
 	}
 	// Measured from the morning, like every whole-day ask here: what today has
 	// already sold is inside Actual and inside its own target.
@@ -199,7 +199,7 @@ func (p Projection) plannedClose(rates dailyRates, clock monthClock, todayRevenu
 // that weekday usually brings. Pricing it against today's plan would be a target
 // invented backwards — the plan distributes what is missing *now*, and the day
 // it would be charging is one nobody can sell on any more. See ADR-021.
-func (p Plan) at(rates dailyRates, clock monthClock, day int, realized int64) DayTarget {
+func (p Plan) at(rates dailyRates, clock monthClock, day int, realized domain.Money) DayTarget {
 	// Day 0 is what a closed month has for "today": there is no such day inside
 	// it to sell on. A caller asking about a real date never produces it.
 	if day < 1 {
@@ -247,7 +247,7 @@ func (p Plan) at(rates dailyRates, clock monthClock, day int, realized int64) Da
 		return target
 	}
 
-	target.Target = roundToInt64(float64(historical) * p.Factor)
+	target.Target = roundToMoney(float64(historical) * p.Factor)
 	target.Factor = p.Factor
 	target.Source = p.source()
 	target.Delta, target.DeltaPercent, target.Status = compareToUsual(target.Target, historical)
@@ -287,7 +287,7 @@ func (p Plan) source() DayTargetSource {
 // keys them differently, and the bot answer that read "meta 12% acima da média"
 // as "estamos com um bom desempenho" ten minutes after midnight, with nothing
 // sold yet.
-func compareToUsual(amount, historical int64) (int64, float64, DayTargetScale) {
+func compareToUsual(amount, historical domain.Money) (domain.Money, float64, DayTargetScale) {
 	if historical <= 0 {
 		return 0, 0, ""
 	}
@@ -319,7 +319,7 @@ func compareToUsual(amount, historical int64) (int64, float64, DayTargetScale) {
 //
 // now must be the same instant the analysis was assembled with, and in the same
 // location; it is what places the day against the month.
-func (a Analysis) DayTargetOn(date domain.CalendarDate, realized int64, now time.Time) DayTarget {
+func (a Analysis) DayTargetOn(date domain.CalendarDate, realized domain.Money, now time.Time) DayTarget {
 	// A date outside the analysed month is not this month's to price, whichever
 	// side it falls on. The tool tells a future month from a past one before it
 	// gets here — see DayTargetFutureMonth.

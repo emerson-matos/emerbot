@@ -59,7 +59,7 @@ func weekOffsetFrom(endMonday, monday domain.CalendarDate) int {
 // week's Monday. Aggregating per (weekday, week) before averaging is the key
 // invariant: two sales on one Monday count as one Monday, so a busy day does not
 // outweigh a quiet one.
-type weekTotals map[string]int64
+type weekTotals map[string]domain.Money
 
 // weekdayWeekTotals buckets entries by day of the week and, inside each, by the
 // week they fall in. `pick` returns the date to bucket an entry on and whether
@@ -99,7 +99,7 @@ func weekdayWeekTotals(entries []domain.FinancialEntry, to domain.CalendarDate, 
 // gaussianAvg collapses one weekday's per-week totals into the single figure a
 // day of that weekday is worth, with recent weeks counting for more. A weekday
 // no week ever traded stays at 0.
-func gaussianAvg(weeks weekTotals, endMonday domain.CalendarDate) int64 {
+func gaussianAvg(weeks weekTotals, endMonday domain.CalendarDate) domain.Money {
 	var weighted, weight float64
 	for monday, total := range weeks {
 		w := gaussianWeight(weekOffsetFrom(endMonday, dayFromStr(monday)))
@@ -109,7 +109,7 @@ func gaussianAvg(weeks weekTotals, endMonday domain.CalendarDate) int64 {
 	if weight == 0 {
 		return 0
 	}
-	return roundToInt64(weighted / weight)
+	return roundToMoney(weighted / weight)
 }
 
 // dayFromStr parses a "YYYY-MM-DD" string back into a CalendarDate. It is used
@@ -128,7 +128,7 @@ func dayFromStr(s string) domain.CalendarDate {
 // up Gaussian-weighted while the projection beside it was not. There is one
 // reading now, and the card is a view of it rather than a rival calculation.
 type dailyRates struct {
-	avg [daysInWeek]int64
+	avg [daysInWeek]domain.Money
 	// weeks is how many distinct weeks each day of the week traded in. It is the
 	// evidence behind avg — both the card's "3 semanas" caption and the
 	// projection's basis are graded from it.

@@ -14,13 +14,13 @@ type dayTotals struct {
 	// revenue is faturamento only (see domain.IsRevenue) — what BestIncome and
 	// WorstIncome are measured against, so a loan or aporte can't manufacture
 	// a "best sales day".
-	revenue int64
+	revenue domain.Money
 	// cashIn is every inflow, sale or not — what balance is measured against,
 	// since a real cash movement must not be dropped just because it wasn't a
 	// sale.
-	cashIn  int64
-	expense int64
-	balance int64
+	cashIn  domain.Money
+	expense domain.Money
+	balance domain.Money
 }
 
 // aggregateByDay folds entries into per-day totals, ordered oldest-first.
@@ -101,7 +101,7 @@ func buildHighlights(entries, revenueEntries []domain.FinancialEntry) Highlights
 	}
 }
 
-func toHighlight(day dayTotals, amount int64) DayHighlight {
+func toHighlight(day dayTotals, amount domain.Money) DayHighlight {
 	label := day.date
 	if d, err := domain.ParseCalendarDate(day.date); err == nil {
 		label = dayMonthLabel(d.Time())
@@ -114,7 +114,7 @@ func toHighlight(day dayTotals, amount int64) DayHighlight {
 // entries table.
 func buildCashOutDays(entries []domain.FinancialEntry) []CashOutDay {
 	type acc struct {
-		total int64
+		total domain.Money
 		items map[string]*CashOutItem
 	}
 	byDate := map[string]*acc{}

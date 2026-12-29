@@ -1,3 +1,4 @@
+import { toReais } from "@/lib/money";
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import CashFlowChart from "./CashFlowChart";
@@ -34,9 +35,9 @@ vi.mock("@/lib/entries", async () => {
  * black. See ADR-021.
  */
 const forecast: DayCash[] = [
-  { date: "2026-07-26", balance: 3050000, scheduledIn: 0, scheduledOut: 0, expectedIn: 0 },
-  { date: "2026-07-27", balance: 3031155, scheduledIn: 0, scheduledOut: 20000, expectedIn: 0 },
-  { date: "2026-07-28", balance: 2810655, scheduledIn: 0, scheduledOut: 330000, expectedIn: 109500 },
+  { date: "2026-07-26", balance: toReais(30500), scheduledIn: toReais(0), scheduledOut: toReais(0), expectedIn: toReais(0) },
+  { date: "2026-07-27", balance: toReais(30311.55), scheduledIn: toReais(0), scheduledOut: toReais(200), expectedIn: toReais(0) },
+  { date: "2026-07-28", balance: toReais(28106.55), scheduledIn: toReais(0), scheduledOut: toReais(3300), expectedIn: toReais(1095) },
 ];
 
 describe("CashFlowChart", () => {

@@ -13,6 +13,7 @@ import { useMonthlyAnalysis } from '@/hooks/useMonthlyAnalysis';
 import { ptBR } from 'date-fns/locale';
 import { currentMonthKey } from '@/lib/entries';
 import type { YearMonth } from '@/api/types';
+import { toReais } from '@/lib/money'
 
 /**
  * The trailing three months, faturamento against despesa.
@@ -71,7 +72,7 @@ export default function IncomeExpenseChart() {
               axisLine={false}
               tickFormatter={brlAxisTick}
             />
-            <Tooltip {...tooltipProps} formatter={v => formatBRL(Number(v) * 100)} />
+            <Tooltip {...tooltipProps} formatter={v => formatBRL(toReais(Number(v)))} />
             <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" />
             {/* One stack, so the amber sits on top of the green instead of
                 beside it: together they are the month, not two months. A closed

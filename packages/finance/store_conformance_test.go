@@ -725,9 +725,9 @@ func TestStoresAgreeOnInsightSnapshot(t *testing.T) {
 func TestStoresAgreeOnListDueEntriesTotals(t *testing.T) {
 	eachStore(t, func(t *testing.T, s Store) {
 		ctx := context.Background()
-		var want int64
+		var want domain.Money
 		for d := 1; d <= 31; d++ {
-			amount := int64(10_000 + d)
+			amount := domain.Money(10_000 + d)
 			want += amount
 			// Registered in July, due in August: the bills the pharmacy is
 			// asking about are pending ones, keyed by DueDate.
@@ -757,8 +757,8 @@ func TestStoresAgreeOnListDueEntriesTotals(t *testing.T) {
 		if env["total_matching"] != 31 {
 			t.Fatalf("total_matching = %v, want 31", env["total_matching"])
 		}
-		if env["total_expense"] != centavosToReais(want) {
-			t.Fatalf("total_expense = %v, want %v", env["total_expense"], centavosToReais(want))
+		if env["total_expense"] != want.Reais() {
+			t.Fatalf("total_expense = %v, want %v", env["total_expense"], want.Reais())
 		}
 	})
 }

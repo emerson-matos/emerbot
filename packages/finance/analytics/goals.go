@@ -22,7 +22,7 @@ import (
 //
 // Percentages are capped at 100 so a bar cannot overflow its track; the raw
 // amounts stay uncapped for anyone who wants the overshoot.
-func goalProgress(goal *domain.Goal, clock monthClock, revenue, expense int64) GoalProgress {
+func goalProgress(goal *domain.Goal, clock monthClock, revenue, expense domain.Money) GoalProgress {
 	progress := GoalProgress{
 		RevenueActual: revenue,
 		ExpenseActual: expense,

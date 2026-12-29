@@ -137,31 +137,31 @@ func seedMonth(ctx context.Context, store pkgfinance.Store, userID string, base 
 		d := date(year, month, day)
 		weekday := d.Weekday()
 		if weekday == time.Saturday {
-			amt := int64(float64(randBetween(rng, 40000, 70000)) * revFactor)
+			amt := domain.Money(float64(randBetween(rng, 40000, 70000)) * revFactor)
 			save(income(userID, d, amt, "venda_balcao", "Venda Balcão - Sábado", domain.OriginVenda))
 			continue
 		}
 		if weekday == time.Sunday {
 			continue // closed
 		}
-		amt := int64(float64(randBetween(rng, 80000, 140000)) * revFactor)
+		amt := domain.Money(float64(randBetween(rng, 80000, 140000)) * revFactor)
 		save(income(userID, d, amt, "venda_balcao", "Venda Balcão", domain.OriginVenda))
 	}
 
 	// Convênio — 2-3 repasses per month
 	lastDay := daysInMonth(year, month)
-	save(income(userID, date(year, month, lastDay), int64(float64(randBetween(rng, 150000, 250000))*revFactor), "convenio", "Repasse Convênio", domain.OriginVenda))
+	save(income(userID, date(year, month, lastDay), domain.Money(float64(randBetween(rng, 150000, 250000))*revFactor), "convenio", "Repasse Convênio", domain.OriginVenda))
 	if lastDay > 15 {
-		save(income(userID, date(year, month, 15), int64(float64(randBetween(rng, 100000, 180000))*revFactor), "convenio", "Repasse Convênio Unimed", domain.OriginVenda))
+		save(income(userID, date(year, month, 15), domain.Money(float64(randBetween(rng, 100000, 180000))*revFactor), "convenio", "Repasse Convênio Unimed", domain.OriginVenda))
 	}
 	if lastDay > 20 {
-		save(income(userID, date(year, month, 20), int64(float64(randBetween(rng, 80000, 150000))*revFactor), "convenio", "Repasse Convênio Amil", domain.OriginVenda))
+		save(income(userID, date(year, month, 20), domain.Money(float64(randBetween(rng, 80000, 150000))*revFactor), "convenio", "Repasse Convênio Amil", domain.OriginVenda))
 	}
 
 	// Delivery / tele-entrega — 2-3 per month
 	for _, day := range []int{10, 20} {
 		if day <= daysCount {
-			save(income(userID, date(year, month, day), int64(float64(randBetween(rng, 50000, 100000))*revFactor), "delivery", "Delivery / Tele-entrega", domain.OriginVenda))
+			save(income(userID, date(year, month, day), domain.Money(float64(randBetween(rng, 50000, 100000))*revFactor), "delivery", "Delivery / Tele-entrega", domain.OriginVenda))
 		}
 	}
 
@@ -251,7 +251,7 @@ func pendingDue(e domain.FinancialEntry, due time.Time) domain.FinancialEntry {
 	return e
 }
 
-func expense(userID string, d time.Time, amount int64, cat, desc, supplier string, status domain.PaymentStatus) domain.FinancialEntry {
+func expense(userID string, d time.Time, amount domain.Money, cat, desc, supplier string, status domain.PaymentStatus) domain.FinancialEntry {
 	now := time.Now().UTC()
 	date := domain.NewCalendarDate(d)
 	e := domain.FinancialEntry{
@@ -289,7 +289,7 @@ func nextDemoPaymentMethod() string {
 	return m
 }
 
-func income(userID string, d time.Time, amount int64, cat, desc string, origin domain.IncomeOrigin) domain.FinancialEntry {
+func income(userID string, d time.Time, amount domain.Money, cat, desc string, origin domain.IncomeOrigin) domain.FinancialEntry {
 	now := time.Now().UTC()
 	date := domain.NewCalendarDate(d)
 	return domain.FinancialEntry{
@@ -322,6 +322,6 @@ func daysInMonth(year int, month time.Month) int {
 	return time.Date(year, month+1, 0, 0, 0, 0, 0, time.UTC).Day()
 }
 
-func randBetween(rng *rand.Rand, min, max int64) int64 {
-	return min + rng.Int63n(max-min)
+func randBetween(rng *rand.Rand, min, max domain.Money) domain.Money {
+	return min + domain.Money(rng.Int63n(int64(max-min)))
 }

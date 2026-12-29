@@ -17,7 +17,7 @@ import (
 // Coverage for the Receivables and Forecast endpoints and the response DTOs,
 // alongside the Sales cases already in handlers_test.go.
 
-func recv(t *testing.T, extID, expected string, amount int64, parcela, total int) payments.ExpectedReceivable {
+func recv(t *testing.T, extID, expected string, amount domain.Money, parcela, total int) payments.ExpectedReceivable {
 	t.Helper()
 	return payments.ExpectedReceivable{
 		Provider: payments.ProviderPagBank, SaleID: payments.NewSaleID(payments.ProviderPagBank, extID),
@@ -76,16 +76,16 @@ func TestReceivablesReturnsDTOAndTotal(t *testing.T) {
 
 	var got struct {
 		Receivables []struct {
-			Provider          string `json:"provider"`
-			SaleID            string `json:"sale_id"`
-			ExpectedDate      string `json:"expected_date"`
-			Amount            int64  `json:"amount"`
-			InstallmentNumber int    `json:"installment_number"`
-			InstallmentTotal  int    `json:"installment_total"`
+			Provider          string       `json:"provider"`
+			SaleID            string       `json:"sale_id"`
+			ExpectedDate      string       `json:"expected_date"`
+			Amount            domain.Money `json:"amount"`
+			InstallmentNumber int          `json:"installment_number"`
+			InstallmentTotal  int          `json:"installment_total"`
 		} `json:"receivables"`
-		Total int64  `json:"total"`
-		From  string `json:"from"`
-		To    string `json:"to"`
+		Total domain.Money `json:"total"`
+		From  string       `json:"from"`
+		To    string       `json:"to"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatalf("decode body %s: %v", w.Body, err)
@@ -210,10 +210,10 @@ func TestForecastCombinesLedgerAndReceivables(t *testing.T) {
 
 	var got struct {
 		Points []struct {
-			Date                string `json:"date"`
-			ProjectedReceivable int64  `json:"projected_receivable"`
-			ProjectedExpense    int64  `json:"projected_expense"`
-			RunningBalance      int64  `json:"running_balance"`
+			Date                string       `json:"date"`
+			ProjectedReceivable domain.Money `json:"projected_receivable"`
+			ProjectedExpense    domain.Money `json:"projected_expense"`
+			RunningBalance      domain.Money `json:"running_balance"`
 		} `json:"points"`
 		Month string `json:"month"`
 	}
@@ -224,7 +224,7 @@ func TestForecastCombinesLedgerAndReceivables(t *testing.T) {
 		t.Fatalf("month = %q with %d points, want 2026-07 with 31", got.Month, len(got.Points))
 	}
 
-	byDay := map[string]int64{}
+	byDay := map[string]domain.Money{}
 	for _, p := range got.Points {
 		byDay[p.Date] = p.ProjectedReceivable
 	}

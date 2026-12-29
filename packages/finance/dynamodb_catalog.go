@@ -45,8 +45,8 @@ func (s *DynamoDBStore) SaveGoal(ctx context.Context, goal domain.Goal) error {
 		SK:            goalPrefix + goal.Month,
 		UserID:        goal.UserID,
 		Month:         goal.Month,
-		RevenueTarget: goal.RevenueTarget,
-		ExpenseTarget: goal.ExpenseTarget,
+		RevenueTarget: int64(goal.RevenueTarget),
+		ExpenseTarget: int64(goal.ExpenseTarget),
 	}
 	av, err := attributevalue.MarshalMap(item)
 	if err != nil {
@@ -80,8 +80,8 @@ func (s *DynamoDBStore) GetGoal(ctx context.Context, userID, month string) (doma
 	return domain.Goal{
 		UserID:        item.UserID,
 		Month:         item.Month,
-		RevenueTarget: item.RevenueTarget,
-		ExpenseTarget: item.ExpenseTarget,
+		RevenueTarget: domain.Money(item.RevenueTarget),
+		ExpenseTarget: domain.Money(item.ExpenseTarget),
 	}, nil
 }
 

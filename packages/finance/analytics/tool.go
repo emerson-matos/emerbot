@@ -287,12 +287,12 @@ func dayTargets(ctx context.Context, store LedgerReader, userID string, dates []
 
 // revenueByDay totals a month's faturamento per calendar day, keyed
 // "YYYY-MM-DD". Origin decides what counts, not category — see ADR-016.
-func revenueByDay(ctx context.Context, store LedgerReader, userID, month string) (map[string]int64, error) {
+func revenueByDay(ctx context.Context, store LedgerReader, userID, month string) (map[string]domain.Money, error) {
 	entries, err := monthEntries(ctx, store, userID, month, pkgfinance.BasisTransaction)
 	if err != nil {
 		return nil, err
 	}
-	byDay := make(map[string]int64, len(entries))
+	byDay := make(map[string]domain.Money, len(entries))
 	for _, e := range entries {
 		if domain.IsRevenue(e) {
 			byDay[e.TransactionDate.String()] += e.Amount

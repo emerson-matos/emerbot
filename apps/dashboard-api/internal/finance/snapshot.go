@@ -8,6 +8,7 @@ import (
 
 	apiauth "github.com/emerson/emerbot/apps/dashboard-api/internal/auth"
 	"github.com/emerson/emerbot/apps/dashboard-api/internal/httpx"
+	"github.com/emerson/emerbot/packages/domain"
 	"github.com/emerson/emerbot/packages/finance"
 	"github.com/emerson/emerbot/packages/finance/analytics"
 	"github.com/emerson/emerbot/packages/shared"
@@ -57,10 +58,10 @@ type kpiDeltas struct {
 }
 
 type kpiDelta struct {
-	Previous int64   `json:"previous"`
-	Current  int64   `json:"current"`
-	Delta    int64   `json:"delta"`
-	DeltaPct float64 `json:"deltaPct"`
+	Previous domain.Money `json:"previous"`
+	Current  domain.Money `json:"current"`
+	Delta    domain.Money `json:"delta"`
+	DeltaPct float64      `json:"deltaPct"`
 }
 
 // Get handles GET /analysis — returns the cached snapshot for today with an
@@ -245,7 +246,7 @@ func healthRank(s analytics.HealthStatus) int {
 }
 
 // pctChange computes the percentage change from prev to curr.
-func pctChange(prev, curr int64) float64 {
+func pctChange(prev, curr domain.Money) float64 {
 	if prev == 0 {
 		return 0
 	}

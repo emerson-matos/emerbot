@@ -1,3 +1,4 @@
+import { toReais } from "@/lib/money";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -41,10 +42,10 @@ function analysisData(overrides: Partial<AnalysisData> = {}): AnalysisData {
       inProgress: true,
     },
     kpis: {
-      resultado: 900000,
-      faturamento: 3600000,
-      despesa: 2700000,
-      despesaAgendada: 0,
+      resultado: toReais(9000),
+      faturamento: toReais(36000),
+      despesa: toReais(27000),
+      despesaAgendada: toReais(0),
     },
     health: {
       status: "atencao",
@@ -59,46 +60,46 @@ function analysisData(overrides: Partial<AnalysisData> = {}): AnalysisData {
       ],
     },
     trends: {
-      faturamento: { current: 0, previous: 0, change: 0, direction: "stable" },
-      despesa: { current: 0, previous: 0, change: 0, direction: "stable" },
-      resultado: { current: 0, previous: 0, change: 0, direction: "stable" },
+      faturamento: { current: toReais(0), previous: toReais(0), change: 0, direction: "stable" },
+      despesa: { current: toReais(0), previous: toReais(0), change: 0, direction: "stable" },
+      resultado: { current: toReais(0), previous: toReais(0), change: 0, direction: "stable" },
     },
     weekdays: [],
     weekComparison: {
-      current: 524604,
-      previous: 813240,
-      pace: { current: 524604, previous: 813240, days: 3, change: -35, direction: 'down' },
-      projectedWeekly: 524604,
-      monthlyTarget: 3600000,
+      current: toReais(5246.04),
+      previous: toReais(8132.40),
+      pace: { current: toReais(5246.04), previous: toReais(8132.40), days: 3, change: -35, direction: 'down' },
+      projectedWeekly: toReais(5246.04),
+      monthlyTarget: toReais(36000),
       days: [],
     },
     highlights: {
-      bestIncome: { date: "—", label: "Sem dados", amount: 0 },
-      worstIncome: { date: "—", label: "Sem dados", amount: 0 },
-      bestBalance: { date: "—", label: "Sem dados", amount: 0 },
-      worstBalance: { date: "—", label: "Sem dados", amount: 0 },
+      bestIncome: { date: "—", label: "Sem dados", amount: toReais(0) },
+      worstIncome: { date: "—", label: "Sem dados", amount: toReais(0) },
+      bestBalance: { date: "—", label: "Sem dados", amount: toReais(0) },
+      worstBalance: { date: "—", label: "Sem dados", amount: toReais(0) },
     },
     cashOutDays: [],
     expenseComposition: [],
     revenueComposition: [],
     goals: {
-      revenueTarget: 3600000,
-      revenueActual: 2777500,
+      revenueTarget: toReais(36000),
+      revenueActual: toReais(27775),
       revenuePct: 77,
-      expenseTarget: 0,
-      expenseActual: 2700000,
+      expenseTarget: toReais(0),
+      expenseActual: toReais(27000),
       expensePct: 0,
       daysRemaining: 5,
       daysTotal: 31,
     },
     projection: {
-      actual: 2777500,
-      remaining: 593001,
-      projected: 3370501,
-      target: 3600000,
+      actual: toReais(27775),
+      remaining: toReais(5930.01),
+      projected: toReais(33705.01),
+      target: toReais(36000),
       // Meeting every ask lands on the goal; trading as usual lands short of it.
-      plannedClose: 3600000,
-      gap: 229499,
+      plannedClose: toReais(36000),
+      gap: toReais(2294.99),
       onTrack: false,
       daysRemaining: 5,
       basis: "janela",
@@ -110,10 +111,10 @@ function analysisData(overrides: Partial<AnalysisData> = {}): AnalysisData {
         basis: "em_curso",
         date: "2026-07-27",
         day: 1,
-        realized: 48200,
-        historical: 111700,
-        target: 121100,
-        delta: 9400,
+        realized: toReais(482),
+        historical: toReais(1117),
+        target: toReais(1211),
+        delta: toReais(94),
         deltaPercent: 0.084,
         factor: 1.084,
         status: "above",
@@ -125,16 +126,16 @@ function analysisData(overrides: Partial<AnalysisData> = {}): AnalysisData {
     },
     history: [],
     cashPosition: {
-      currentBalance: 3031155,
-      endOfMonthProjection: 2810655,
+      currentBalance: toReais(30311.55),
+      endOfMonthProjection: toReais(28106.55),
       daysUntilNegative: null,
-      lowestProjected: 2810655,
+      lowestProjected: toReais(28106.55),
       lowestProjectedDate: "2026-07-31",
       expectsReceipts: true,
       forecast: [
-        { date: "2026-07-26", balance: 3050000, scheduledIn: 0, scheduledOut: 0, expectedIn: 0 },
-        { date: "2026-07-27", balance: 3031155, scheduledIn: 0, scheduledOut: 20000, expectedIn: 0 },
-        { date: "2026-07-28", balance: 2810655, scheduledIn: 0, scheduledOut: 330000, expectedIn: 109500 },
+        { date: "2026-07-26", balance: toReais(30500), scheduledIn: toReais(0), scheduledOut: toReais(0), expectedIn: toReais(0) },
+        { date: "2026-07-27", balance: toReais(30311.55), scheduledIn: toReais(0), scheduledOut: toReais(200), expectedIn: toReais(0) },
+        { date: "2026-07-28", balance: toReais(28106.55), scheduledIn: toReais(0), scheduledOut: toReais(3300), expectedIn: toReais(1095) },
       ],
     },
     recommendations: [
@@ -160,8 +161,8 @@ function experimentData(
   return {
     current: {
       available: true,
-      official: 3370501,
-      experimental: 3210000,
+      official: toReais(33705.01),
+      experimental: toReais(32100),
       recentFactor: 0.95,
       observations: 21,
     },
@@ -170,16 +171,16 @@ function experimentData(
         {
           month: "2026-06",
           cutoffDay: 15,
-          actualClose: 3400000,
-          official: 3300000,
-          experimental: 3350000,
+          actualClose: toReais(34000),
+          official: toReais(33000),
+          experimental: toReais(33500),
         },
       ],
-      officialMae: 100000,
-      regimeMae: 50000,
+      officialMae: toReais(1000),
+      regimeMae: toReais(500),
       officialWins: 0,
       regimeWins: 1,
-      weekdayErrors: [{ day: 1, mae: 12345, observations: 3 }],
+      weekdayErrors: [{ day: 1, mae: toReais(123.45), observations: 3 }],
     },
     ...overrides,
   };
@@ -213,8 +214,8 @@ describe("the experimental projection section", () => {
       data: experimentData({
         backtest: {
           samples: [],
-          officialMae: 0,
-          regimeMae: 0,
+          officialMae: toReais(0),
+          regimeMae: toReais(0),
           officialWins: 0,
           regimeWins: 0,
           weekdayErrors: [],
@@ -309,7 +310,7 @@ describe("Analysis page", () => {
     const data = analysisData();
     data.projection = {
       ...data.projection,
-      todayTarget: { ...data.projection.todayTarget, realized: 130000 },
+      todayTarget: { ...data.projection.todayTarget, realized: toReais(1300) },
     };
     renderWith(data);
 
@@ -335,9 +336,9 @@ describe("Analysis page", () => {
       todayTarget: {
         ...data.projection.todayTarget,
         state: "ok",
-        target: 111700,
-        historical: 111700,
-        delta: 0,
+        target: toReais(1117),
+        historical: toReais(1117),
+        delta: toReais(0),
         deltaPercent: 0,
         factor: 1,
         status: "on_track",
@@ -360,9 +361,9 @@ describe("Analysis page", () => {
       ...data.projection,
       todayTarget: {
         ...data.projection.todayTarget,
-        target: 111700,
-        historical: 111700,
-        delta: 0,
+        target: toReais(1117),
+        historical: toReais(1117),
+        delta: toReais(0),
         deltaPercent: 0,
         factor: 1,
         status: "on_track",
@@ -457,7 +458,7 @@ describe("Analysis page", () => {
     // with state "sem_meta" rather than a bare absence (analytics/projection.go).
      data.projection = {
        ...data.projection,
-       target: 0,
+       target: toReais(0),
        todayTarget: { ...data.projection.todayTarget, state: "sem_meta" },
      };
     data.recommendations = [];
@@ -489,7 +490,7 @@ describe("Analysis page", () => {
     const data = analysisData();
     data.weekComparison = {
       ...data.weekComparison,
-      pace: { current: 0, previous: 0, days: 3, change: 0, direction: 'stable' },
+      pace: { current: toReais(0), previous: toReais(0), days: 3, change: 0, direction: 'stable' },
     };
     // The backend drops its own month-over-month copy without a baseline
     // (hasBaseline); only the weekly recommendation survives.
@@ -527,9 +528,9 @@ describe("Analysis in the opening week of a month", () => {
       inProgress: true,
     };
     data.trends = {
-      faturamento: { current: 0, previous: 0, change: 0, direction: "stable" },
-      despesa: { current: 0, previous: 0, change: 0, direction: "stable" },
-      resultado: { current: 0, previous: 0, change: 0, direction: "stable" },
+      faturamento: { current: toReais(0), previous: toReais(0), change: 0, direction: "stable" },
+      despesa: { current: toReais(0), previous: toReais(0), change: 0, direction: "stable" },
+      resultado: { current: toReais(0), previous: toReais(0), change: 0, direction: "stable" },
     };
     data.recommendations = data.recommendations.slice(0, 1);
     return data;
@@ -557,7 +558,7 @@ describe("the KPI row", () => {
   // the figure, never inside it.
   it("shows what is still to fall due beside the spend, not inside it", () => {
     const data = analysisData();
-    data.kpis = { ...data.kpis, despesa: 20000, despesaAgendada: 1600000 };
+    data.kpis = { ...data.kpis, despesa: toReais(200), despesaAgendada: toReais(16000) };
 
     renderWith(data);
 
@@ -606,13 +607,13 @@ describe("Analysis on the first day of a month", () => {
     const data = analysisData();
     data.period = { throughDay: 0, comparableThroughDay: 0, daysRemaining: 31, daysTotal: 31, inProgress: true };
     data.trends = {
-      faturamento: { current: 0, previous: 0, change: 0, direction: "stable" },
-      despesa: { current: 0, previous: 0, change: 0, direction: "stable" },
-      resultado: { current: 0, previous: 0, change: 0, direction: "stable" },
+      faturamento: { current: toReais(0), previous: toReais(0), change: 0, direction: "stable" },
+      despesa: { current: toReais(0), previous: toReais(0), change: 0, direction: "stable" },
+      resultado: { current: toReais(0), previous: toReais(0), change: 0, direction: "stable" },
     };
     data.weekComparison = {
       ...data.weekComparison,
-      pace: { current: 0, previous: 0, days: 0, change: 0, direction: 'stable' },
+      pace: { current: toReais(0), previous: toReais(0), days: 0, change: 0, direction: 'stable' },
     };
     // Without a finished day the backend has no baseline, so its own
     // month-over-month recommendations never fire; only the weekly pace one,

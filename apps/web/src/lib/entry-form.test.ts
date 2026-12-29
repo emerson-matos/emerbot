@@ -1,8 +1,9 @@
+import { toReais } from '@/lib/money'
 import { describe, expect, it } from 'vitest'
 import { makeEntry } from '@/test/factories'
 import {
-  amountToCents,
-  centsToAmountField,
+  parseAmountField,
+  amountField,
   editEntryPatch,
   entryFormErrors,
   entryToEditValues,
@@ -10,26 +11,26 @@ import {
   type EditEntryValues,
 } from './entry-form'
 
-describe('amountToCents', () => {
-  it('converts reais to the centavos the API stores', () => {
-    expect(amountToCents('1234.56')).toBe(123456)
-    expect(amountToCents('10')).toBe(1000)
+describe('parseAmountField', () => {
+  it('reads the amount in reais', () => {
+    expect(parseAmountField('1234.56')).toBe(1234.56)
+    expect(parseAmountField('10')).toBe(10)
   })
 
-  // Floating point makes 19.99 * 100 land at 1998.9999…; truncating would lose
-  // a centavo on the commonest price shape there is.
+  // The API refuses more than two decimals, so a fumbled third one is rounded here.
   it('rounds instead of truncating', () => {
-    expect(amountToCents('19.99')).toBe(1999)
+    expect(parseAmountField('19.999')).toBe(20)
+    expect(parseAmountField('19.99')).toBe(19.99)
   })
 
   it('rejects anything that is not a positive amount', () => {
     for (const raw of ['', '   ', 'abc', '0', '-5']) {
-      expect(amountToCents(raw)).toBeNull()
+      expect(parseAmountField(raw)).toBeNull()
     }
   })
 
   it('round-trips through the form field', () => {
-    expect(amountToCents(centsToAmountField(123456))).toBe(123456)
+    expect(parseAmountField(amountField(toReais(1234.56)))).toBe(1234.56)
   })
 })
 
@@ -59,7 +60,7 @@ describe('editEntryPatch', () => {
     return {
       ...entryToEditValues(
         makeEntry({
-          Amount: 10000,
+          Amount: toReais(100),
           Category: 'venda_balcao',
           Description: 'Venda balcão',
           TransactionDate: '2026-07-10',
@@ -79,8 +80,8 @@ describe('editEntryPatch', () => {
     expect(patch).toEqual({ description: 'Venda balcão corrigida' })
   })
 
-  it('converts the amount to centavos', () => {
-    expect(editEntryPatch(values(), values({ amount: '150.50' }))).toEqual({ amount: 15050 })
+  it('sends the amount in reais', () => {
+    expect(editEntryPatch(values(), values({ amount: '150.50' }))).toEqual({ amount: toReais(150.50) })
   })
 
   it('sends an emptied due date, which is how the API is told to clear it', () => {

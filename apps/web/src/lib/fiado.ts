@@ -1,7 +1,8 @@
 import { format, isValid, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { formatBRL } from "@/lib/format";
-import type { Devedor } from "@/api/types";
+import type { Devedor, Reais } from "@/api/types";
+import { toReais } from "@/lib/money";
 
 /**
  * O vocabulário do caderninho, num lugar só (ADR-027).
@@ -45,9 +46,9 @@ export function contaEstado(saldo: number): ContaEstado {
  * dívidas é lido como desconto do total, e o total não é esse — então o
  * crédito é dito por extenso, com o valor no positivo: "R$ 50,00 em crédito".
  */
-export function saldoTexto(saldo: number): string {
+export function saldoTexto(saldo: Reais): string {
   if (contaEstado(saldo) === "credito")
-    return `${formatBRL(-saldo)} em crédito`;
+    return `${formatBRL(toReais(-saldo))} em crédito`;
   return formatBRL(saldo);
 }
 

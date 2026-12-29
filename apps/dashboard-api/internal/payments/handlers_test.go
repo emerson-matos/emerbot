@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -96,15 +97,21 @@ func TestSalesReturnsSnakeCaseDTOAndTotals(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200 (body %s)", w.Code, w.Body)
 	}
+	// On the wire it is reais (ADR-032); decoding back into Money hides the unit.
+	for _, want := range []string{`"gross_amount":100.00`, `"gross":100.00`, `"by_method":{"credito":100.00}`} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Errorf("body = %s, want %s", w.Body, want)
+		}
+	}
 	var got struct {
 		Sales []struct {
-			ID          string `json:"id"`
-			SaleDate    string `json:"sale_date"`
-			GrossAmount int64  `json:"gross_amount"`
-			FeeAmount   int64  `json:"fee_amount"`
-			Method      string `json:"method"`
+			ID          string       `json:"id"`
+			SaleDate    string       `json:"sale_date"`
+			GrossAmount domain.Money `json:"gross_amount"`
+			FeeAmount   domain.Money `json:"fee_amount"`
+			Method      string       `json:"method"`
 		} `json:"sales"`
-		Totals map[string]int64 `json:"totals"`
+		Totals map[string]domain.Money `json:"totals"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatalf("decode body %s: %v", w.Body, err)

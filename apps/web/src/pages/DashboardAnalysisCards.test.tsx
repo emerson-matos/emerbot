@@ -1,3 +1,4 @@
+import { toReais } from "@/lib/money";
 import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,7 +25,7 @@ function analysis(overrides: Record<string, unknown>) {
     isLoading: false,
     isError: false,
     data: {
-      kpis: { aReceber: 0 },
+      kpis: { aReceber: toReais(0) },
       expenseComposition: [],
       cashOutDays: [],
       worstMonth: null,
@@ -40,10 +41,10 @@ describe("MonthlyExpent", () => {
     useMonthlyAnalysis.mockReturnValue(
       analysis({
         expenseComposition: [
-          { categoryId: "salarios", categoryName: "Salários", amount: 800000, percentage: 62 },
-          { categoryId: "aluguel", categoryName: "Aluguel", amount: 500000, percentage: 38 },
+          { categoryId: "salarios", categoryName: "Salários", amount: toReais(8000), percentage: 62 },
+          { categoryId: "aluguel", categoryName: "Aluguel", amount: toReais(5000), percentage: 38 },
         ],
-        cashOutDays: [{ date: "2026-08-05", total: 500000, items: [] }],
+        cashOutDays: [{ date: "2026-08-05", total: toReais(5000), items: [] }],
       }),
     );
 
@@ -58,7 +59,7 @@ describe("MonthlyExpent", () => {
     const composition = Array.from({ length: 7 }, (_, i) => ({
       categoryId: `c${i}`,
       categoryName: `Categoria ${i}`,
-      amount: 1000 - i,
+      amount: toReais(10) - i,
       percentage: 10,
     }));
     useMonthlyAnalysis.mockReturnValue(analysis({ expenseComposition: composition }));
@@ -83,7 +84,7 @@ describe("WorstMonth", () => {
   it("shows the month the backend picked, by its balance", () => {
     useMonthlyAnalysis.mockReturnValue(
       analysis({
-        worstMonth: { month: "2026-06", label: "jun. de 2026", revenue: 0, revenueTarget: null, expense: 0, expenseTarget: null, balance: -150000 },
+        worstMonth: { month: "2026-06", label: "jun. de 2026", revenue: toReais(0), revenueTarget: null, expense: toReais(0), expenseTarget: null, balance: toReais(-1500) },
       }),
     );
 
@@ -106,7 +107,7 @@ describe("ExpenseTotal", () => {
   it("shows what has left the account, with what is booked beside it", () => {
     // The month's bills are booked on the 1st: R$ 200,00 spent so far, R$
     // 16.000,00 still to come. The card used to read R$ 16.200,00.
-    useMonthlyAnalysis.mockReturnValue(analysis({ kpis: { despesa: 20000, despesaAgendada: 1600000 } }));
+    useMonthlyAnalysis.mockReturnValue(analysis({ kpis: { despesa: toReais(200), despesaAgendada: toReais(16000) } }));
 
     const text = render(<ExpenseTotal />).container.textContent ?? "";
 
@@ -116,7 +117,7 @@ describe("ExpenseTotal", () => {
   });
 
   it("drops the booked line when nothing is booked", () => {
-    useMonthlyAnalysis.mockReturnValue(analysis({ kpis: { despesa: 20000, despesaAgendada: 0 } }));
+    useMonthlyAnalysis.mockReturnValue(analysis({ kpis: { despesa: toReais(200), despesaAgendada: toReais(0) } }));
 
     const text = render(<ExpenseTotal />).container.textContent ?? "";
 

@@ -1,3 +1,4 @@
+import { toReais } from '@/lib/money'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,12 +19,12 @@ function caderninho(overrides: Record<string, unknown> = {}) {
         makeDevedor({
           cliente: 'maria',
           nome: 'Maria',
-          saldo: 18000,
+          saldo: toReais(180),
           desde: '2026-08-07',
           dias_em_aberto: 3,
         }),
       ],
-      total_em_aberto: 52000,
+      total_em_aberto: toReais(520),
       count: 2,
     },
     isLoading: false,
@@ -83,7 +84,7 @@ describe('Fiado', () => {
   /** Ninguém devendo é uma resposta boa — não um erro, e não uma tela vazia. */
   it('diz que o caderninho está limpo quando ninguém deve', () => {
     renderPage(
-      caderninho({ data: { devedores: [], total_em_aberto: 0, count: 0 } }),
+      caderninho({ data: { devedores: [], total_em_aberto: toReais(0), count: 0 } }),
     )
 
     expect(
@@ -104,12 +105,12 @@ describe('Fiado', () => {
             makeDevedor({
               cliente: 'ana',
               nome: 'Ana',
-              saldo: -5000,
+              saldo: toReais(-50),
               desde: null,
               dias_em_aberto: null,
             }),
           ],
-          total_em_aberto: 0,
+          total_em_aberto: toReais(0),
           count: 1,
         },
       }),
@@ -133,12 +134,12 @@ describe('Fiado', () => {
       movimentosDoDia({
         data: {
           movimentos: [
-            makeMovimento({ id: 'm1', valor: 4000, descricao: 'dipirona' }),
+            makeMovimento({ id: 'm1', valor: toReais(40), descricao: 'dipirona' }),
             makeMovimento({
               id: 'm2',
               nome: 'Maria',
               cliente: 'maria',
-              valor: -5000,
+              valor: toReais(-50),
               descricao: 'pagou em dinheiro',
             }),
           ],

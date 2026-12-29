@@ -180,7 +180,7 @@ func TestEntriesCRUD(t *testing.T) {
 
 	// Create.
 	rec := do(t, app, http.MethodPost, "/entries", token, map[string]any{
-		"date": "2026-07-10", "amount": 50000, "category": "aluguel",
+		"date": "2026-07-10", "amount": 500, "category": "aluguel",
 		"type": "expense", "description": "Aluguel", "payment_status": "paid",
 	})
 	if rec.Code != http.StatusCreated {
@@ -224,7 +224,7 @@ func TestEntriesCRUD(t *testing.T) {
 	}
 
 	// Update.
-	rec = do(t, app, http.MethodPut, address, token, map[string]any{"amount": 75000})
+	rec = do(t, app, http.MethodPut, address, token, map[string]any{"amount": 750})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("update: expected 200, got %d (%s)", rec.Code, rec.Body.String())
 	}
@@ -245,7 +245,7 @@ func TestEntriesListLimit(t *testing.T) {
 
 	for _, date := range []string{"2026-07-01", "2026-07-02", "2026-07-03"} {
 		rec := do(t, app, http.MethodPost, "/entries", token, map[string]any{
-			"date": date, "amount": 1000, "category": "aluguel",
+			"date": date, "amount": 10, "category": "aluguel",
 			"type": "expense", "description": "Aluguel " + date, "payment_status": "paid",
 		})
 		if rec.Code != http.StatusCreated {
@@ -341,7 +341,7 @@ func TestGoals(t *testing.T) {
 	token := mintToken(t, key, testKID, "u1", "demo@user.com", "Demo")
 
 	rec := do(t, app, http.MethodPut, "/goals", token, map[string]any{
-		"month": "2026-07", "revenue_target": 8000000, "expense_target": 6000000,
+		"month": "2026-07", "revenue_target": 80000, "expense_target": 60000,
 	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("save goal: expected 200, got %d (%s)", rec.Code, rec.Body.String())
@@ -434,7 +434,7 @@ func TestFinanceLedgerSharedAcrossUsers(t *testing.T) {
 	// User A creates an entry.
 	tokenA := mintToken(t, key, testKID, "u1", "a@user.com", "A")
 	rec := do(t, app, http.MethodPost, "/entries", tokenA, map[string]any{
-		"date": "2026-07-10", "amount": 50000, "category": "aluguel",
+		"date": "2026-07-10", "amount": 500, "category": "aluguel",
 		"type": "expense", "description": "Aluguel", "payment_status": "paid",
 	})
 	if rec.Code != http.StatusCreated {

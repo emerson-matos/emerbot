@@ -1,3 +1,4 @@
+import { toReais } from "@/lib/money";
 import { describe, expect, it } from "vitest";
 import {
   agingLabel,
@@ -44,10 +45,10 @@ describe("agingLabel", () => {
       .concat(
         contaLegenda(makeDevedor()),
         contaLegenda(
-          makeDevedor({ saldo: 0, desde: null, dias_em_aberto: null }),
+          makeDevedor({ saldo: toReais(0), desde: null, dias_em_aberto: null }),
         ),
         contaLegenda(
-          makeDevedor({ saldo: -500, desde: null, dias_em_aberto: null }),
+          makeDevedor({ saldo: toReais(-5), desde: null, dias_em_aberto: null }),
         ),
         Object.values(movimentoLabels),
       );
@@ -69,14 +70,14 @@ describe("contaEstado", () => {
 describe("contaLegenda", () => {
   it("mostra a idade de quem está devendo", () => {
     expect(
-      contaLegenda(makeDevedor({ saldo: 34000, dias_em_aberto: 60 })),
+      contaLegenda(makeDevedor({ saldo: toReais(340), dias_em_aberto: 60 })),
     ).toBe("em aberto há 60 dias");
   });
 
   it("diz que a conta está limpa em vez de mostrar um zero mudo", () => {
     expect(
       contaLegenda(
-        makeDevedor({ saldo: 0, desde: null, dias_em_aberto: null }),
+        makeDevedor({ saldo: toReais(0), desde: null, dias_em_aberto: null }),
       ),
     ).toBe("sem nada em aberto");
   });
@@ -89,25 +90,25 @@ describe("contaLegenda", () => {
   it("não dá idade a quem está em crédito", () => {
     expect(
       contaLegenda(
-        makeDevedor({ saldo: -5000, desde: null, dias_em_aberto: null }),
+        makeDevedor({ saldo: toReais(-50), desde: null, dias_em_aberto: null }),
       ),
     ).toBe("pagou mais do que devia");
   });
 
   it("não trava quando há dívida sem idade informada", () => {
     expect(
-      contaLegenda(makeDevedor({ saldo: 1000, dias_em_aberto: null })),
+      contaLegenda(makeDevedor({ saldo: toReais(10), dias_em_aberto: null })),
     ).toBe("em aberto");
   });
 });
 
 describe("saldoTexto", () => {
   it("mostra a dívida como valor", () => {
-    expect(normalizeSpaces(saldoTexto(34000))).toBe("R$ 340,00");
+    expect(normalizeSpaces(saldoTexto(toReais(340)))).toBe("R$ 340,00");
   });
 
   it("mostra a conta quitada como zero, não como vazio", () => {
-    expect(normalizeSpaces(saldoTexto(0))).toBe("R$ 0,00");
+    expect(normalizeSpaces(saldoTexto(toReais(0)))).toBe("R$ 0,00");
   });
 
   /**
@@ -115,7 +116,7 @@ describe("saldoTexto", () => {
    * desconto do total em aberto, e o total não é esse.
    */
   it("diz o crédito por extenso, com o valor no positivo", () => {
-    expect(normalizeSpaces(saldoTexto(-5000))).toBe("R$ 50,00 em crédito");
+    expect(normalizeSpaces(saldoTexto(toReais(-50)))).toBe("R$ 50,00 em crédito");
   });
 });
 

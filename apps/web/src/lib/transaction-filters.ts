@@ -4,8 +4,9 @@ import type { DateRange } from 'react-day-picker'
 import type { PaymentGroupData } from '@/components/payments/PaymentGroup'
 import { effectiveDate, sortEntries } from '@/lib/entries'
 import { urgencyGroups } from '@/lib/payment-groups'
-import { parseAmountToCents } from '@/lib/format'
-import type { Entry, IncomeOrigin } from '@/api/types'
+import { parseAmount } from '@/lib/format'
+import type { Entry, IncomeOrigin, Reais } from '@/api/types'
+import { toReais } from '@/lib/money'
 
 export type TypeFilter = 'all' | 'income' | 'expense'
 export type OriginFilter = 'all' | IncomeOrigin
@@ -61,13 +62,12 @@ export interface FilterContext {
 // Compiles the applied filters into a predicate once per change, rather than
 // re-parsing amounts and re-formatting dates for every entry in the list.
 //
-// Amounts are compared in centavos, the unit the API stores. An unparseable
-// field parses to null and simply doesn't constrain the list — the input is
+// An unparseable amount field parses to null and simply doesn't constrain the list — the input is
 // flagged instead, so a typo never looks like "no results".
 export function compileFilters(f: FilterState, ctx: FilterContext): (e: Entry) => boolean {
   const range = toISORange(f.date)
-  const minCents = parseAmountToCents(f.minAmount)
-  const maxCents = parseAmountToCents(f.maxAmount)
+  const min = parseAmount(f.minAmount)
+  const max = parseAmount(f.maxAmount)
   const needle = f.search.trim().toLowerCase()
   const labelOf = ctx.categoryLabel ?? ((slug: string) => slug)
 
@@ -84,8 +84,8 @@ export function compileFilters(f: FilterState, ctx: FilterContext): (e: Entry) =
       if (d < range.from) return false
       if (range.to && d > range.to) return false
     }
-    if (minCents !== null && e.Amount < minCents) return false
-    if (maxCents !== null && e.Amount > maxCents) return false
+    if (min !== null && e.Amount < min) return false
+    if (max !== null && e.Amount > max) return false
     if (needle && !`${e.Description} ${labelOf(e.Category)}`.toLowerCase().includes(needle)) return false
     return true
   }
@@ -203,9 +203,9 @@ export function buildGroups(
 
 export interface LedgerTotals {
   count: number
-  entradas: number
-  saidas: number
-  saldo: number
+  entradas: Reais
+  saidas: Reais
+  saldo: Reais
 }
 
 // The ledger strip splits the filtered set the way a caixa is read: money in,
@@ -217,5 +217,10 @@ export function ledgerTotals(entries: Entry[]): LedgerTotals {
     if (e.Type === 'income') entradas += e.Amount
     else saidas += e.Amount
   }
-  return { count: entries.length, entradas, saidas, saldo: entradas - saidas }
+  return {
+    count: entries.length,
+    entradas: toReais(entradas),
+    saidas: toReais(saidas),
+    saldo: toReais(entradas - saidas),
+  }
 }

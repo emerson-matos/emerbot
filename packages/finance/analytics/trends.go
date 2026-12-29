@@ -1,6 +1,10 @@
 package analytics
 
-import "math"
+import (
+	"math"
+
+	"github.com/emerson/emerbot/packages/domain"
+)
 
 // buildTrends expresses the analysed month against the previous one, both
 // measured over the same finished days — see buildComparison.
@@ -40,7 +44,7 @@ const (
 )
 
 // buildTrend expresses current as a percentage change from the previous month.
-func buildTrend(current, previous int64) MonthTrend {
+func buildTrend(current, previous domain.Money) MonthTrend {
 	return trendOver(current, previous, monthDeadBandPct)
 }
 
@@ -66,7 +70,7 @@ func buildTrend(current, previous int64) MonthTrend {
 // Change is rounded before Direction is decided, so the direction a consumer
 // acts on is the one the printed percentage supports: a figure shown as "↓ 10%"
 // can never sit beside an insight that only fires above 10.
-func trendOver(current, previous int64, deadBandPct int) MonthTrend {
+func trendOver(current, previous domain.Money, deadBandPct int) MonthTrend {
 	if previous == 0 {
 		t := MonthTrend{Current: current, Previous: previous, Change: 0, Direction: TrendStable}
 		if current > 0 {

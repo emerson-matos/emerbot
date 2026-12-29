@@ -162,7 +162,7 @@ func cashFlowForecast(ctx context.Context, l EntryLister, userID, yearMonth stri
 	if err != nil {
 		return nil, err
 	}
-	var running int64
+	var running domain.Money
 	for _, e := range prior {
 		if e.Type == domain.EntryTypeIncome {
 			running += e.Amount
@@ -171,7 +171,7 @@ func cashFlowForecast(ctx context.Context, l EntryLister, userID, yearMonth stri
 		}
 	}
 
-	type dayTotals struct{ income, expense int64 }
+	type dayTotals struct{ income, expense domain.Money }
 	byDay := make(map[string]*dayTotals, days)
 	for _, e := range entries {
 		day := EffectiveDate(e).Format("2006-01-02")
@@ -188,7 +188,7 @@ func cashFlowForecast(ctx context.Context, l EntryLister, userID, yearMonth stri
 	points := make([]CashFlowPoint, 0, days)
 	for i := range days {
 		day := from.AddDate(0, 0, i).Format("2006-01-02")
-		var inc, exp int64
+		var inc, exp domain.Money
 		if t := byDay[day]; t != nil {
 			inc, exp = t.income, t.expense
 		}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -61,7 +62,7 @@ func day(t *testing.T, s string) domain.CalendarDate {
 	return d
 }
 
-func record(t *testing.T, store *pkgfiado.InMemoryStore, name, date string, amount int64) pkgfiado.Movement {
+func record(t *testing.T, store *pkgfiado.InMemoryStore, name, date string, amount domain.Money) pkgfiado.Movement {
 	t.Helper()
 	m, err := pkgfiado.NewMovement(testUser, name, amount, day(t, date), "")
 	if err != nil {
@@ -82,6 +83,10 @@ func TestListReturnsTheCaderninhoBiggestDebtFirst(t *testing.T) {
 	w := run(h.List, authed("/fiado"))
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	// On the wire it is reais (ADR-032); decoding back into Money hides the unit.
+	if !strings.Contains(w.Body.String(), `"total_em_aberto":400.00`) {
+		t.Fatalf("body = %s, want total_em_aberto in reais", w.Body)
 	}
 	got := decode[caderninhoResponse](t, w)
 

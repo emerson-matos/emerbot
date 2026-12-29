@@ -193,11 +193,11 @@ func TestInMemoryStoreUpdateAndDeleteMissingEntry(t *testing.T) {
 	}
 }
 
-func testEntry(userID, entryID, date string, amount int64, category string, entryType domain.EntryType) domain.FinancialEntry {
+func testEntry(userID, entryID, date string, amount domain.Money, category string, entryType domain.EntryType) domain.FinancialEntry {
 	return testEntryAt(userID, entryID, mustDate(date), amount, category, entryType)
 }
 
-func testEntryAt(userID, entryID string, date time.Time, amount int64, category string, entryType domain.EntryType) domain.FinancialEntry {
+func testEntryAt(userID, entryID string, date time.Time, amount domain.Money, category string, entryType domain.EntryType) domain.FinancialEntry {
 	cd := domain.NewCalendarDate(date)
 	entry := domain.FinancialEntry{
 		UserID:          userID,

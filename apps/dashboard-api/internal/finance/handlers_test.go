@@ -73,7 +73,7 @@ func assertJSONContentType(t *testing.T, w *httptest.ResponseRecorder) {
 	}
 }
 
-func seedEntry(t *testing.T, store pkgfinance.Store, id, date string, amount int64, mutate ...func(*domain.FinancialEntry)) domain.FinancialEntry {
+func seedEntry(t *testing.T, store pkgfinance.Store, id, date string, amount domain.Money, mutate ...func(*domain.FinancialEntry)) domain.FinancialEntry {
 	t.Helper()
 	d, err := domain.ParseCalendarDate(date)
 	if err != nil {
@@ -286,7 +286,7 @@ func TestListEntriesAppliesFilters(t *testing.T) {
 func TestListEntriesLimitDefaultsAndCaps(t *testing.T) {
 	store := newStore(t)
 	for i := range 210 {
-		seedEntry(t, store, "e"+string(rune('a'+i/26))+string(rune('a'+i%26)), "2026-07-10", int64(i+1))
+		seedEntry(t, store, "e"+string(rune('a'+i/26))+string(rune('a'+i%26)), "2026-07-10", domain.Money(i+1))
 	}
 	h := NewEntriesHandler(store, time.UTC)
 
@@ -317,7 +317,7 @@ func TestListEntriesLimitDefaultsAndCaps(t *testing.T) {
 func TestListEntriesDateRangeReturnsEveryEntryInThePeriod(t *testing.T) {
 	store := newStore(t)
 	for i := range 60 {
-		seedEntry(t, store, "e"+string(rune('a'+i/26))+string(rune('a'+i%26)), "2026-07-10", int64(i+1))
+		seedEntry(t, store, "e"+string(rune('a'+i/26))+string(rune('a'+i%26)), "2026-07-10", domain.Money(i+1))
 	}
 
 	// A date-bounded query must not be silently truncated to the default
@@ -337,7 +337,7 @@ func TestListEntriesStoreFailureIs500(t *testing.T) {
 
 func TestCreateEntry(t *testing.T) {
 	store := newStore(t)
-	body := `{"date":"2026-07-15","amount":2500,"category":"mercado","type":"expense","description":"Feira","payment_status":"pending","supplier":"Hortifruti"}`
+	body := `{"date":"2026-07-15","amount":25.00,"category":"mercado","type":"expense","description":"Feira","payment_status":"pending","supplier":"Hortifruti"}`
 
 	w := run(NewEntriesHandler(store, time.UTC).Create, authed(http.MethodPost, "/entries", body))
 	assertStatus(t, w, http.StatusCreated)
@@ -436,8 +436,9 @@ func TestCreateEntryRejectsBadInput(t *testing.T) {
 	}{
 		{"malformed json", `{`, "invalid request body"},
 		{"bad date", `{"date":"15/07/2026","amount":100,"category":"c","type":"expense"}`, "invalid date format, use YYYY-MM-DD"},
-		{"zero amount", `{"amount":0,"category":"c","type":"expense"}`, "amount must be positive (in centavos)"},
-		{"negative amount", `{"amount":-5,"category":"c","type":"expense"}`, "amount must be positive (in centavos)"},
+		{"zero amount", `{"amount":0,"category":"c","type":"expense"}`, "amount must be positive"},
+		{"negative amount", `{"amount":-0.05,"category":"c","type":"expense"}`, "amount must be positive"},
+		{"fraction of a centavo", `{"amount":10.005,"category":"c","type":"expense"}`, "invalid request body"},
 		{"missing category", `{"amount":100,"type":"expense"}`, "category is required"},
 		{"bad type", `{"amount":100,"category":"c","type":"transferencia"}`, "type must be 'expense' or 'income'"},
 	}
@@ -467,7 +468,7 @@ func TestUpdateEntryAppliesOnlySuppliedFields(t *testing.T) {
 		e.Supplier = "fornecedor"
 	})
 
-	r := addressed(http.MethodPut, seededDate, "e1", `{"amount":5000}`)
+	r := addressed(http.MethodPut, seededDate, "e1", `{"amount":50}`)
 	w := run(NewEntriesHandler(store, time.UTC).Update, r)
 	assertStatus(t, w, http.StatusOK)
 
@@ -1220,7 +1221,7 @@ func TestGetGoalDefaultsToCurrentMonth(t *testing.T) {
 
 func TestSaveAndGetGoalRoundTrip(t *testing.T) {
 	store := newStore(t)
-	body := `{"month":"2026-07","revenue_target":500000,"expense_target":300000}`
+	body := `{"month":"2026-07","revenue_target":5000,"expense_target":3000}`
 
 	w := run(NewGoalsHandler(store, time.UTC).Save, authed(http.MethodPut, "/goals", body))
 	assertStatus(t, w, http.StatusOK)
@@ -1228,14 +1229,14 @@ func TestSaveAndGetGoalRoundTrip(t *testing.T) {
 	w = run(NewGoalsHandler(store, time.UTC).Get, authed(http.MethodGet, "/goals?month=2026-07", ""))
 	assertStatus(t, w, http.StatusOK)
 	goal := decode(t, w)["goal"].(map[string]any)
-	if goal["RevenueTarget"] != float64(500000) || goal["ExpenseTarget"] != float64(300000) {
+	if goal["RevenueTarget"] != float64(5000) || goal["ExpenseTarget"] != float64(3000) {
 		t.Fatalf("goal = %v, want the saved targets", goal)
 	}
 }
 
 func TestSaveGoalAcceptsASingleTarget(t *testing.T) {
 	store := newStore(t)
-	w := run(NewGoalsHandler(store, time.UTC).Save, authed(http.MethodPut, "/goals", `{"month":"2026-07","revenue_target":1000}`))
+	w := run(NewGoalsHandler(store, time.UTC).Save, authed(http.MethodPut, "/goals", `{"month":"2026-07","revenue_target":10}`))
 	assertStatus(t, w, http.StatusOK)
 
 	saved, err := store.GetGoal(context.Background(), testUser, "2026-07")
@@ -1290,8 +1291,8 @@ func TestMonthlySummary(t *testing.T) {
 	assertStatus(t, w, http.StatusOK)
 
 	body := decode(t, w)
-	if body["TotalRevenue"] != float64(100000) || body["TotalExpectedIn"] != float64(100000) || body["TotalExpense"] != float64(30000) || body["ExpectedBalance"] != float64(70000) {
-		t.Fatalf("summary = %v, want revenue/expected-in 100000, expense 30000, expected balance 70000", body)
+	if body["TotalRevenue"] != float64(1000) || body["TotalExpectedIn"] != float64(1000) || body["TotalExpense"] != float64(300) || body["ExpectedBalance"] != float64(700) {
+		t.Fatalf("summary = %v, want, in reais, revenue/expected-in 1000, expense 300, expected balance 700", body)
 	}
 }
 

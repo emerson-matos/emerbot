@@ -43,7 +43,7 @@ func cd(t *testing.T, s string) domain.CalendarDate {
 	return d
 }
 
-func sale(t *testing.T, extID, date string, gross, net int64) Sale {
+func sale(t *testing.T, extID, date string, gross, net domain.Money) Sale {
 	t.Helper()
 	return Sale{
 		ID: NewSaleID(ProviderPagBank, extID), Provider: ProviderPagBank, ExternalID: extID,
@@ -52,7 +52,7 @@ func sale(t *testing.T, extID, date string, gross, net int64) Sale {
 	}
 }
 
-func receivable(t *testing.T, extID, expected string, amount int64, parcela int) ExpectedReceivable {
+func receivable(t *testing.T, extID, expected string, amount domain.Money, parcela int) ExpectedReceivable {
 	t.Helper()
 	return ExpectedReceivable{
 		Provider: ProviderPagBank, SaleID: NewSaleID(ProviderPagBank, extID),
@@ -61,7 +61,7 @@ func receivable(t *testing.T, extID, expected string, amount int64, parcela int)
 	}
 }
 
-func payment(t *testing.T, extID, paid string, amount int64, parcela int) Payment {
+func payment(t *testing.T, extID, paid string, amount domain.Money, parcela int) Payment {
 	t.Helper()
 	return Payment{
 		Provider: ProviderPagBank, SaleID: NewSaleID(ProviderPagBank, extID),
@@ -345,7 +345,7 @@ func TestSameDayAnticipationKeepsEveryInstallment(t *testing.T) {
 	if len(pays) != 3 {
 		t.Fatalf("got %d payments, want all 3 same-day installments", len(pays))
 	}
-	var total int64
+	var total domain.Money
 	for _, p := range pays {
 		total += p.Amount
 	}

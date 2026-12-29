@@ -45,7 +45,7 @@ func TestClientSlugIsTheCategorySlug(t *testing.T) {
 func TestNewMovementRefusesWhatCannotBeRecorded(t *testing.T) {
 	cases := map[string]struct {
 		name   string
-		amount int64
+		amount domain.Money
 		want   error
 	}{
 		// "Fiado de quem?" is a one-word question, and an anonymous debt is

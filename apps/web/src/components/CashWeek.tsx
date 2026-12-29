@@ -9,6 +9,7 @@ import { formatBRL } from '@/lib/format'
 import { brlAxisTick, chartColor, tooltipProps } from '@/lib/chart'
 import { cashWeekDays, cashWeekPeaks, cashWeekSeries, firstNegative } from '@/lib/cashWeek'
 import type { CashPosition } from '@/api/types'
+import { toReais } from '@/lib/money'
 
 // The week around today, in money moving rather than in balance. The line chart
 // on the dashboard draws where the balance *goes*; this draws what pushes it —
@@ -128,7 +129,7 @@ export default function CashWeek({ position, today }: {
           />
           <Tooltip
             {...tooltipProps}
-            formatter={v => formatBRL(Number(v ?? 0) * 100)}
+            formatter={v => formatBRL(toReais(Number(v ?? 0)))}
             labelFormatter={(_, payload) => payload?.[0]?.payload?.full ?? ''}
           />
           <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" />

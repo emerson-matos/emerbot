@@ -16,10 +16,10 @@ import (
 // would turn balance into "sales minus every expense", quietly reporting a loss
 // for a month that a loan or an aporte actually covered.
 type monthTotals struct {
-	revenue int64
-	income  int64
-	expense int64
-	balance int64
+	revenue domain.Money
+	income  domain.Money
+	expense domain.Money
+	balance domain.Money
 }
 
 // comparison holds two readings of the analysed month that are deliberately
@@ -152,8 +152,8 @@ func transactionDay(e domain.FinancialEntry) int { return e.TransactionDate.Day(
 // fixed for. Every caller passes a monthEntries read, month-bounded by
 // construction; anything wider wants revenueInMonthThrough, which compares
 // whole calendar dates.
-func revenueThroughDay(entries []domain.FinancialEntry, throughDay int) int64 {
-	var total int64
+func revenueThroughDay(entries []domain.FinancialEntry, throughDay int) domain.Money {
+	var total domain.Money
 	for _, e := range entries {
 		if !domain.IsRevenue(e) || e.TransactionDate.Day() > throughDay {
 			continue
@@ -166,8 +166,8 @@ func revenueThroughDay(entries []domain.FinancialEntry, throughDay int) int64 {
 // revenueOnDay sums the faturamento booked on one day of the analysed month.
 // The projection needs it to avoid counting today twice — once as money already
 // in, once as a day still expected to bring its weekday average.
-func revenueOnDay(entries []domain.FinancialEntry, day int) int64 {
-	var total int64
+func revenueOnDay(entries []domain.FinancialEntry, day int) domain.Money {
+	var total domain.Money
 	for _, e := range entries {
 		if domain.IsRevenue(e) && e.TransactionDate.Day() == day {
 			total += e.Amount

@@ -115,7 +115,7 @@ func registrarFiadoTool(store Store, loc *time.Location) Tool {
 			if args.Valor <= 0 {
 				return nil, fmt.Errorf("valor de uma venda fiado é positivo (o cliente levou): recebi %v. Para dar baixa, use %s", args.Valor, registrarPagamentoToolName)
 			}
-			return recordMovement(ctx, store, loc, userID, args.Cliente, reaisToCentavos(args.Valor), args.Data, args.Descricao, args.ClienteNovo, false)
+			return recordMovement(ctx, store, loc, userID, args.Cliente, domain.MoneyFromReais(args.Valor), args.Data, args.Descricao, args.ClienteNovo, false)
 		},
 	}
 }
@@ -160,7 +160,7 @@ func registrarPagamentoTool(store Store, loc *time.Location) Tool {
 			}
 			// Stored negative: the sign is the only type there is, and it is the
 			// tool that chooses it — never the model.
-			return recordMovement(ctx, store, loc, userID, args.Cliente, -reaisToCentavos(args.Valor), args.Data, args.Descricao, args.ClienteNovo, true)
+			return recordMovement(ctx, store, loc, userID, args.Cliente, -domain.MoneyFromReais(args.Valor), args.Data, args.Descricao, args.ClienteNovo, true)
 		},
 	}
 }
@@ -169,7 +169,7 @@ func registrarPagamentoTool(store Store, loc *time.Location) Tool {
 // then write. payment only changes how a stranger is treated — see below.
 func recordMovement(
 	ctx context.Context, store Store, loc *time.Location,
-	userID, name string, amount int64, date, description string, confirmedNew, payment bool,
+	userID, name string, amount domain.Money, date, description string, confirmedNew, payment bool,
 ) (any, error) {
 	slug := ClientSlug(name)
 	if slug == "" {
@@ -215,9 +215,9 @@ func recordMovement(
 		"movimento_id":   m.ID,
 		"cliente":        debtor.Client,
 		"nome":           debtor.Name,
-		"valor":          centavosToReais(m.Amount),
+		"valor":          m.Amount.Reais(),
 		"data":           m.Date.String(),
-		"saldo_atual":    centavosToReais(debtor.Balance),
+		"saldo_atual":    debtor.Balance.Reais(),
 		"situacao":       accountState(debtor),
 		"desde":          sinceString(debtor),
 		"dias_em_aberto": DaysOpen(debtor, today),
@@ -256,7 +256,7 @@ func listarFiadosTool(store Store, loc *time.Location) Tool {
 			}
 			today := domain.NewCalendarDate(time.Now().In(loc))
 
-			var total int64
+			var total domain.Money
 			kept := make([]Debtor, 0, len(book))
 			for _, d := range book {
 				if d.Balance > 0 {
@@ -280,7 +280,7 @@ func listarFiadosTool(store Store, loc *time.Location) Tool {
 				"devedores":       debtorsPayload(shown, today),
 				"count":           len(shown),
 				"total_clientes":  len(kept),
-				"total_em_aberto": centavosToReais(total),
+				"total_em_aberto": total.Reais(),
 				"truncated":       truncated,
 			}
 			if truncated {
@@ -358,12 +358,12 @@ func consultarFiadoTool(store Store, loc *time.Location) Tool {
 			result := map[string]any{
 				"cliente":          debtor.Client,
 				"nome":             debtor.Name,
-				"saldo":            centavosToReais(debtor.Balance),
+				"saldo":            debtor.Balance.Reais(),
 				"situacao":         accountState(debtor),
 				"desde":            sinceString(debtor),
 				"dias_em_aberto":   DaysOpen(debtor, today),
-				"total_comprado":   centavosToReais(taken),
-				"total_pago":       centavosToReais(paid),
+				"total_comprado":   taken.Reais(),
+				"total_pago":       paid.Reais(),
 				"movimentos":       movementsPayload(shown),
 				"total_movimentos": len(page.Movements),
 				"truncated":        truncated,
@@ -425,8 +425,8 @@ func fiadosDoDiaTool(store Store, loc *time.Location) Tool {
 				"movimentos":       movementsPayload(shown),
 				"count":            len(shown),
 				"total_movimentos": len(page.Movements),
-				"total_fiado":      centavosToReais(taken),
-				"total_recebido":   centavosToReais(paid),
+				"total_fiado":      taken.Reais(),
+				"total_recebido":   paid.Reais(),
 				"truncated":        truncated,
 			}
 			if truncated {
@@ -486,7 +486,7 @@ func apagarMovimentoTool(store Store) Tool {
 				"status":      "apagado",
 				"cliente":     debtor.Client,
 				"nome":        debtor.Name,
-				"saldo_atual": centavosToReais(debtor.Balance),
+				"saldo_atual": debtor.Balance.Reais(),
 				"situacao":    accountState(debtor),
 				"desde":       sinceString(debtor),
 			}, nil
@@ -539,7 +539,7 @@ func errUnknownDebtor(typed string, book []Debtor) error {
 // describeDebtor is one candidate, in the caderninho's vocabulary: a debt is
 // "em aberto há N dias", never overdue.
 func describeDebtor(d Debtor, today domain.CalendarDate) string {
-	line := fmt.Sprintf("%s (%s), %s", d.Name, d.Client, formatReais(d.Balance))
+	line := fmt.Sprintf("%s (%s), %s", d.Name, d.Client, d.Balance.Abs().BRL())
 	switch {
 	case d.Balance < 0:
 		return line + " de crédito"
@@ -580,7 +580,7 @@ func debtorsPayload(debtors []Debtor, today domain.CalendarDate) []map[string]an
 		out = append(out, map[string]any{
 			"cliente":        d.Client,
 			"nome":           d.Name,
-			"saldo":          centavosToReais(d.Balance),
+			"saldo":          d.Balance.Reais(),
 			"situacao":       accountState(d),
 			"desde":          sinceString(d),
 			"dias_em_aberto": DaysOpen(d, today),
@@ -598,7 +598,7 @@ func movementsPayload(movements []Movement) []map[string]any {
 			"nome":         m.Name,
 			// Signed, because the sign is the type: positive is what they took,
 			// negative is what they paid.
-			"valor":     centavosToReais(m.Amount),
+			"valor":     m.Amount.Reais(),
 			"tipo":      movementLabel(m.Amount),
 			"data":      m.Date.String(),
 			"descricao": m.Description,
@@ -609,7 +609,7 @@ func movementsPayload(movements []Movement) []map[string]any {
 
 // movementLabel names the sign for the model. It is a rendering of the sign,
 // not a stored field — nothing may start filtering on it.
-func movementLabel(amount int64) string {
+func movementLabel(amount domain.Money) string {
 	if amount < 0 {
 		return "pagamento"
 	}
@@ -649,22 +649,4 @@ func parseDay(s string) (domain.CalendarDate, bool) {
 		return domain.CalendarDate{}, false
 	}
 	return d, true
-}
-
-func reaisToCentavos(reais float64) int64 {
-	if reais < 0 {
-		return -int64(-reais*100 + 0.5)
-	}
-	return int64(reais*100 + 0.5)
-}
-
-func centavosToReais(centavos int64) float64 { return float64(centavos) / 100 }
-
-// formatReais writes an amount the way it is spoken in pt-BR, for the error
-// messages the model reads back to the user.
-func formatReais(centavos int64) string {
-	if centavos < 0 {
-		centavos = -centavos
-	}
-	return "R$ " + strings.Replace(fmt.Sprintf("%.2f", centavosToReais(centavos)), ".", ",", 1)
 }

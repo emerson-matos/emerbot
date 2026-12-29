@@ -63,9 +63,9 @@ func (h *GoalsHandler) Save(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		Month         string `json:"month"`
-		RevenueTarget *int64 `json:"revenue_target"`
-		ExpenseTarget *int64 `json:"expense_target"`
+		Month         string        `json:"month"`
+		RevenueTarget *domain.Money `json:"revenue_target"`
+		ExpenseTarget *domain.Money `json:"expense_target"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		httpx.Error(w, "invalid request body", http.StatusBadRequest)

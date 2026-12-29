@@ -18,7 +18,7 @@ func day(s string) time.Time {
 
 func ptrCD(t time.Time) *domain.CalendarDate { cd := domain.NewCalendarDate(t); return &cd }
 
-func expense(desc string, amount int64, due string, status domain.PaymentStatus) domain.FinancialEntry {
+func expense(desc string, amount domain.Money, due string, status domain.PaymentStatus) domain.FinancialEntry {
 	return domain.FinancialEntry{
 		EntryID:       domain.EntryID(desc),
 		Description:   desc,
@@ -162,7 +162,7 @@ func TestBillsQuietDay(t *testing.T) {
 // three packages away.
 func TestDueTodayWordsAndOrdersTheList(t *testing.T) {
 	today := day("2026-07-20")
-	withSupplier := func(desc, supplier string, amount int64) domain.FinancialEntry {
+	withSupplier := func(desc, supplier string, amount domain.Money) domain.FinancialEntry {
 		e := expense(desc, amount, "2026-07-20", domain.PaymentStatusPending)
 		e.Supplier = supplier
 		return e

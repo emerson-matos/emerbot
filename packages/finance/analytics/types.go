@@ -8,10 +8,14 @@
 // Portuguese copy are ported from there verbatim so the dashboard keeps
 // rendering exactly what it rendered before.
 //
-// Every amount is centavos (int64), matching the rest of the codebase.
+// Every amount is a domain.Money: centavos in memory, reais in the JSON.
 package analytics
 
-import "time"
+import (
+	"time"
+
+	"github.com/emerson/emerbot/packages/domain"
+)
 
 // HealthStatus is the traffic light shown at the top of the analysis.
 type HealthStatus string
@@ -61,8 +65,8 @@ type Insight struct {
 	Severity    InsightSeverity `json:"severity"`
 	Title       string          `json:"title"`
 	Description string          `json:"description"`
-	// Value carries the raw number behind the insight (a percentage, or an
-	// amount in centavos) when there is one. Nil rather than 0 so "no number"
+	// Value carries the raw number behind the insight (always a
+	// percentage — an amount would need to be domain.Money) when there is one. Nil rather than 0 so "no number"
 	// stays distinguishable from "zero percent".
 	Value *float64 `json:"value,omitempty"`
 }
@@ -91,8 +95,8 @@ const (
 // MonthTrend compares one metric against the previous month. Change is a
 // whole percentage.
 type MonthTrend struct {
-	Current   int64          `json:"current"`
-	Previous  int64          `json:"previous"`
+	Current   domain.Money   `json:"current"`
+	Previous  domain.Money   `json:"previous"`
 	Change    int            `json:"change"`
 	Direction TrendDirection `json:"direction"`
 }
@@ -161,7 +165,7 @@ type Period struct {
 type WeekdayStat struct {
 	// Day is time.Weekday: 0=Sunday, matching JavaScript's getDay().
 	Day     time.Weekday    `json:"day"`
-	Avg     int64           `json:"avg"`
+	Avg     domain.Money    `json:"avg"`
 	Count   int             `json:"count"`
 	IsToday bool            `json:"isToday"`
 	Basis   ProjectionBasis `json:"basis"`
@@ -170,9 +174,9 @@ type WeekdayStat struct {
 // DayHighlight names a single standout day. Date is "YYYY-MM-DD", or
 // NoDataDate when the month has no entries at all.
 type DayHighlight struct {
-	Date   string `json:"date"`
-	Label  string `json:"label"`
-	Amount int64  `json:"amount"`
+	Date   string       `json:"date"`
+	Label  string       `json:"label"`
+	Amount domain.Money `json:"amount"`
 }
 
 // NoDataDate is the placeholder Date a highlight carries when there is nothing
@@ -191,15 +195,15 @@ type Highlights struct {
 
 // CashOutItem is one category's slice of a heavy spending day.
 type CashOutItem struct {
-	Category string `json:"category"`
-	Amount   int64  `json:"amount"`
-	Count    int    `json:"count"`
+	Category string       `json:"category"`
+	Amount   domain.Money `json:"amount"`
+	Count    int          `json:"count"`
 }
 
 // CashOutDay is a day with notable outgoings, broken down by category.
 type CashOutDay struct {
 	Date  string        `json:"date"`
-	Total int64         `json:"total"`
+	Total domain.Money  `json:"total"`
 	Items []CashOutItem `json:"items"`
 }
 
@@ -212,10 +216,10 @@ type CashOutDay struct {
 // entries went into the fold, and that is the fold's business (see
 // composition.go), not the row's.
 type CategoryComposition struct {
-	CategoryID   string `json:"categoryId"`
-	CategoryName string `json:"categoryName"`
-	Amount       int64  `json:"amount"`
-	Percentage   int    `json:"percentage"`
+	CategoryID   string       `json:"categoryId"`
+	CategoryName string       `json:"categoryName"`
+	Amount       domain.Money `json:"amount"`
+	Percentage   int          `json:"percentage"`
 }
 
 // GoalProgress tracks the month against its revenue and expense targets.
@@ -225,14 +229,14 @@ type CategoryComposition struct {
 // narrower because it excludes non-sales, broader because an unpaid sale still
 // counts toward the goal.
 type GoalProgress struct {
-	RevenueTarget int64 `json:"revenueTarget"`
-	RevenueActual int64 `json:"revenueActual"`
-	RevenuePct    int   `json:"revenuePct"`
-	ExpenseTarget int64 `json:"expenseTarget"`
-	ExpenseActual int64 `json:"expenseActual"`
-	ExpensePct    int   `json:"expensePct"`
-	DaysRemaining int   `json:"daysRemaining"`
-	DaysTotal     int   `json:"daysTotal"`
+	RevenueTarget domain.Money `json:"revenueTarget"`
+	RevenueActual domain.Money `json:"revenueActual"`
+	RevenuePct    int          `json:"revenuePct"`
+	ExpenseTarget domain.Money `json:"expenseTarget"`
+	ExpenseActual domain.Money `json:"expenseActual"`
+	ExpensePct    int          `json:"expensePct"`
+	DaysRemaining int          `json:"daysRemaining"`
+	DaysTotal     int          `json:"daysTotal"`
 }
 
 // MonthlySnapshot is one bar in the trailing three-month history chart. The
@@ -242,18 +246,18 @@ type GoalProgress struct {
 // Revenue is faturamento, the same basis as RevenueTarget, so the bar and its
 // target line measure the same thing.
 type MonthlySnapshot struct {
-	Month         string `json:"month"`
-	Label         string `json:"label"`
-	Revenue       int64  `json:"revenue"`
-	RevenueTarget *int64 `json:"revenueTarget"`
-	Expense       int64  `json:"expense"`
-	ExpenseTarget *int64 `json:"expenseTarget"`
+	Month         string        `json:"month"`
+	Label         string        `json:"label"`
+	Revenue       domain.Money  `json:"revenue"`
+	RevenueTarget *domain.Money `json:"revenueTarget"`
+	Expense       domain.Money  `json:"expense"`
+	ExpenseTarget *domain.Money `json:"expenseTarget"`
 	// Balance is everything the month brought in minus everything it spent,
 	// both on the effective-date basis (MonthlySummary.ExpectedBalance). It is
 	// deliberately not Revenue - Expense: Revenue is faturamento, which leaves
 	// out loans and aportes, and a month's result is what happened to its
 	// cash, not to its sales.
-	Balance int64 `json:"balance"`
+	Balance domain.Money `json:"balance"`
 }
 
 // WeekComparison measures this week's faturamento against last week's, and
@@ -261,16 +265,16 @@ type MonthlySnapshot struct {
 type WeekComparison struct {
 	// Current is Monday through today, Previous the whole of last week. Both
 	// are totals for the chart; the *comparison* lives in Pace.
-	Current  int64    `json:"current"`
-	Previous int64    `json:"previous"`
-	Pace     WeekPace `json:"pace"`
+	Current  domain.Money `json:"current"`
+	Previous domain.Money `json:"previous"`
+	Pace     WeekPace     `json:"pace"`
 
-	ProjectedWeekly int64 `json:"projectedWeekly"`
+	ProjectedWeekly domain.Money `json:"projectedWeekly"`
 	// The month-level projection lives on Projection, not here: this one used
 	// to carry a second one derived from last week's flat daily rate, which
 	// disagreed with the projection the dashboard drew from the weekday
 	// averages.
-	MonthlyTarget int64 `json:"monthlyTarget"`
+	MonthlyTarget domain.Money `json:"monthlyTarget"`
 	// Days is the week so far, one entry per day that has actually happened, as
 	// time.Weekday. It used to be abbreviated Portuguese ("Dom", "Seg", …) that
 	// the browser fed back into a lookup table to recover the full name; the
@@ -285,8 +289,8 @@ type WeekComparison struct {
 // morning still being traded against last week's matching weekday in full
 // reported "ritmo caiu" every morning, and on a Monday reported a 100% fall.
 type WeekPace struct {
-	Current  int64 `json:"current"`
-	Previous int64 `json:"previous"`
+	Current  domain.Money `json:"current"`
+	Previous domain.Money `json:"previous"`
 	// Days is how many finished days of this week both sides cover. Zero on a
 	// Monday, where the week has nothing to compare yet.
 	Days int `json:"days"`
@@ -520,7 +524,7 @@ type DayTarget struct {
 	// closed day and the missing half of an open one: Target is a whole-day
 	// figure measured from the morning, so without this there is no way to say
 	// whether the day met it. Zero for a day still ahead.
-	Realized int64 `json:"realized"`
+	Realized domain.Money `json:"realized"`
 	// Historical is what this weekday usually brings, over a whole day; Target
 	// is what it has to bring; Delta and DeltaPercent are the difference.
 	//
@@ -528,9 +532,9 @@ type DayTarget struct {
 	// floored at Historical (ADR-025), so the ask is the average or more. On a
 	// day that has closed it is Realized against Historical and may be either
 	// way — that is the day's result, not an ask.
-	Historical   int64          `json:"historical"`
-	Target       int64          `json:"target"`
-	Delta        int64          `json:"delta"`
+	Historical   domain.Money   `json:"historical"`
+	Target       domain.Money   `json:"target"`
+	Delta        domain.Money   `json:"delta"`
 	DeltaPercent float64        `json:"deltaPercent"`
 	Factor       float64        `json:"factor"`
 	Status       DayTargetScale `json:"status"`
@@ -552,10 +556,10 @@ func (t DayTarget) Asked() bool { return t.State == DayTargetOK }
 type Projection struct {
 	// Actual is what has come in so far, Remaining what the days left are
 	// expected to bring at their weekday averages, Projected the sum.
-	Actual    int64 `json:"actual"`
-	Remaining int64 `json:"remaining"`
-	Projected int64 `json:"projected"`
-	Target    int64 `json:"target"`
+	Actual    domain.Money `json:"actual"`
+	Remaining domain.Money `json:"remaining"`
+	Projected domain.Money `json:"projected"`
+	Target    domain.Money `json:"target"`
 	// PlannedClose is where the month lands if every day still to come sells
 	// what Plan asks of it — as against Projected, which is where it lands if
 	// they merely trade as usual. Equal to Projected when there is no plan.
@@ -566,10 +570,10 @@ type Projection struct {
 	// a pharmacy running ahead of it. With the floor in place this is
 	// max(Projected, Target): the plan never closes the month below what the
 	// averages alone would have brought. See ADR-025.
-	PlannedClose int64 `json:"plannedClose"`
+	PlannedClose domain.Money `json:"plannedClose"`
 	// Gap is what the projection still misses the target by, 0 once it clears
 	// it — so it never reads as a shortfall when there is none.
-	Gap int64 `json:"gap"`
+	Gap domain.Money `json:"gap"`
 	// OnTrack is Projected reaching Target. It is the one verdict on whether
 	// the month closes: the health insight, the weekly recommendation and the
 	// dashboard card all read it rather than each deciding for themselves.
@@ -740,13 +744,13 @@ type Recommendation struct {
 // month's bills against none of its sales, and it announced a negative balance
 // within days at the start of every month.
 type CashPosition struct {
-	CurrentBalance       int64 `json:"currentBalance"`
-	EndOfMonthProjection int64 `json:"endOfMonthProjection"`
+	CurrentBalance       domain.Money `json:"currentBalance"`
+	EndOfMonthProjection domain.Money `json:"endOfMonthProjection"`
 	// DaysUntilNegative is nil when the balance never goes negative within the
 	// projection — distinct from 0, which means it goes negative today.
-	DaysUntilNegative   *int   `json:"daysUntilNegative"`
-	LowestProjected     int64  `json:"lowestProjected"`
-	LowestProjectedDate string `json:"lowestProjectedDate"`
+	DaysUntilNegative   *int         `json:"daysUntilNegative"`
+	LowestProjected     domain.Money `json:"lowestProjected"`
+	LowestProjectedDate string       `json:"lowestProjectedDate"`
 	// ExpectsReceipts is whether the projection had any trading history to
 	// credit the days ahead with. False means the forward figures are bills
 	// against nothing — true of a pharmacy that has never recorded an inflow,
@@ -829,16 +833,16 @@ type DayCash struct {
 	// booked up to it, plus the receipts the days from today on are expected
 	// to bring on top of what they have booked. Same basis as
 	// EndOfMonthProjection, one day out instead of at the end.
-	Balance int64 `json:"balance"`
+	Balance domain.Money `json:"balance"`
 	// ScheduledIn and ScheduledOut are what is already booked to land and to
 	// leave on the day — a crediário instalment falling due, the rent.
-	ScheduledIn  int64 `json:"scheduledIn"`
-	ScheduledOut int64 `json:"scheduledOut"`
+	ScheduledIn  domain.Money `json:"scheduledIn"`
+	ScheduledOut domain.Money `json:"scheduledOut"`
 	// ExpectedIn is what an ordinary day of that weekday still brings beyond
 	// what it has booked, and it is zero when the day has already booked more
 	// than its weekday usually receives. Zero also when there is no trading
 	// history at all — see ExpectsReceipts, which is what tells the two apart.
-	ExpectedIn int64 `json:"expectedIn"`
+	ExpectedIn domain.Money `json:"expectedIn"`
 }
 
 // KPIs are the headline numbers: the state of the month *now*, today included.
@@ -851,32 +855,32 @@ type KPIs struct {
 	// inflow minus the whole month's expense — every bill of the month, booked
 	// on the 1st, against sales nobody had made yet. On the 3rd it read minus
 	// R$ 14.800,00 for a month that was actually R$ 1.200,00 up.
-	Resultado int64 `json:"resultado"`
+	Resultado domain.Money `json:"resultado"`
 	// Faturamento is what the pharmacy sold this month, by the day of each sale
 	// (see finance.RevenueDate). Every performance reading on this page is
 	// measured against it.
-	Faturamento int64 `json:"faturamento"`
+	Faturamento domain.Money `json:"faturamento"`
 	// EntradasCaixa is every centavo that actually arrived this month, by the
 	// day it arrived — loans, aportes and yields included. It is a liquidity
 	// number, not a performance one, and it is *expected* to differ from
 	// Faturamento. Two ways, in fact: it counts inflows that were not sales,
 	// and it excludes sales that have not been paid yet.
-	EntradasCaixa int64 `json:"entradasCaixa"`
+	EntradasCaixa domain.Money `json:"entradasCaixa"`
 	// Despesa is what has actually gone out, by effective date, over the days so
 	// far. What is booked for the rest of the month is DespesaAgendada and is
 	// deliberately a separate number.
-	Despesa int64 `json:"despesa"`
+	Despesa domain.Money `json:"despesa"`
 	// DespesaAgendada is what is already booked for the days still to come. It
 	// is a commitment, not a spend: the rent due on the 25th is real and worth
 	// seeing, but adding it to Despesa reported it as money gone, and
 	// subtracting it inside Resultado reported the month as lost on its 3rd day.
-	DespesaAgendada int64 `json:"despesaAgendada"`
+	DespesaAgendada domain.Money `json:"despesaAgendada"`
 	// AReceber is every inflow still pending whose effective date falls in the
 	// month, whether that day has come or not — a receivable is money owed to
 	// the pharmacy, and owed money does not stop being owed on the day it was
 	// due. It is a sum the dashboard used to make in the browser from the
 	// entries list.
-	AReceber int64 `json:"aReceber"`
+	AReceber domain.Money `json:"aReceber"`
 
 	// There is deliberately no "days remaining" or "last month up to today"
 	// here. The first is Period.DaysRemaining, so the whole analysis counts the
@@ -1025,7 +1029,12 @@ type KPIs struct {
 // Additions, but a v11 snapshot read into this struct says "R$ 0,00 a
 // receber" and a worst month with a balance of zero — both readable as real
 // figures, which is what this number exists to prevent.
-const SchemaVersion = 12
+//
+// 13: every amount is written in reais (1234.56) instead of centavos (123456) —
+// see domain.Money and ADR-032. No field changed its name or its place, which
+// is what makes the bump necessary: a v12 snapshot decodes without complaint
+// and is 100 times too large.
+const SchemaVersion = 13
 
 // Analysis is the full picture of one month — the payload of
 // GET /analysis/monthly, and the input every consumer renders from.

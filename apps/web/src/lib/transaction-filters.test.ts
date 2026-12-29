@@ -1,3 +1,4 @@
+import { toReais } from '@/lib/money'
 import { describe, expect, it } from 'vitest'
 import { makeEntry } from '@/test/factories'
 import {
@@ -128,9 +129,9 @@ describe('compileFilters — search', () => {
 })
 
 describe('compileFilters — amount', () => {
-  const entry = makeEntry({ Amount: 5000 })
+  const entry = makeEntry({ Amount: toReais(50) })
 
-  it('compares in centavos', () => {
+  it('compares to the centavo', () => {
     expect(matcher({ minAmount: '50,00' })(entry)).toBe(true)
     expect(matcher({ minAmount: '50,01' })(entry)).toBe(false)
     expect(matcher({ maxAmount: '50,00' })(entry)).toBe(true)
@@ -276,13 +277,13 @@ describe('buildGroups', () => {
 describe('ledgerTotals', () => {
   it('splits income from expense and nets them', () => {
     expect(ledgerTotals([
-      makeEntry({ Type: 'income', Amount: 10000 }),
-      makeEntry({ Type: 'income', Amount: 2500 }),
-      makeEntry({ Type: 'expense', Amount: 4000 }),
-    ])).toEqual({ count: 3, entradas: 12500, saidas: 4000, saldo: 8500 })
+      makeEntry({ Type: 'income', Amount: toReais(100) }),
+      makeEntry({ Type: 'income', Amount: toReais(25) }),
+      makeEntry({ Type: 'expense', Amount: toReais(40) }),
+    ])).toEqual({ count: 3, entradas: 125, saidas: 40, saldo: toReais(85) })
   })
 
   it('is all zeros for an empty selection', () => {
-    expect(ledgerTotals([])).toEqual({ count: 0, entradas: 0, saidas: 0, saldo: 0 })
+    expect(ledgerTotals([])).toEqual({ count: 0, entradas: 0, saidas: 0, saldo: toReais(0) })
   })
 })

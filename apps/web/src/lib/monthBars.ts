@@ -1,4 +1,4 @@
-import type { Analysis } from "@/api/types";
+import type { Analysis, Reais } from "@/api/types";
 
 /** One month of the chart, in reais — Recharts reads these keys by name. */
 export interface MonthBars {
@@ -20,15 +20,15 @@ export interface MonthBars {
  * segment would render as a bar growing downward out of the axis.
  */
 export function monthBars(
-  months: { month: string; revenue: number; expense: number }[],
+  months: { month: string; revenue: Reais; expense: Reais }[],
   projection?: Pick<Analysis['projection'], 'actual' | 'projected'>,
 ): MonthBars[] {
   return months.map((d, i) => ({
     name: d.month,
-    Faturamento: d.revenue / 100,
+    Faturamento: d.revenue,
     'Projeção': i === months.length - 1 && projection
-      ? Math.max(0, projection.projected - projection.actual) / 100
+      ? Math.max(0, projection.projected - projection.actual)
       : 0,
-    Despesas: d.expense / 100,
+    Despesas: d.expense,
   }))
 }

@@ -26,7 +26,7 @@ func projectionExperimentRequest() *http.Request {
 	return req.WithContext(apiauth.WithClaims(req.Context(), apiauth.Claims{UserID: testUser}))
 }
 
-func seedPaidEntry(t *testing.T, store pkgfinance.Store, date string, amount int64, category string, kind domain.EntryType) {
+func seedPaidEntry(t *testing.T, store pkgfinance.Store, date string, amount domain.Money, category string, kind domain.EntryType) {
 	t.Helper()
 	d, err := domain.ParseCalendarDate(date)
 	if err != nil {

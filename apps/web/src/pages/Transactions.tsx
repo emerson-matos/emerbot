@@ -18,7 +18,7 @@ import {
 } from '../api/queries'
 import EmptyState from '../components/EmptyState'
 import PaymentList from '../components/payments/PaymentList'
-import { formatBRL, formatSignedBRL, parseAmountToCents } from '@/lib/format'
+import { formatBRL, formatSignedBRL, parseAmount } from '@/lib/format'
 import { categoriesByType } from '@/lib/categories'
 import { currentMonthKey as computeCurrentMonthKey, todayISO as computeTodayISO } from '@/lib/entries'
 import {
@@ -75,8 +75,8 @@ export default function Transactions() {
   const isLoading = rangeMode ? ranged.isLoading : browse.isLoading
   const isError = rangeMode ? ranged.isError : browse.isError
 
-  const minInvalid = pending.minAmount.trim() !== '' && parseAmountToCents(pending.minAmount) === null
-  const maxInvalid = pending.maxAmount.trim() !== '' && parseAmountToCents(pending.maxAmount) === null
+  const minInvalid = pending.minAmount.trim() !== '' && parseAmount(pending.minAmount) === null
+  const maxInvalid = pending.maxAmount.trim() !== '' && parseAmount(pending.maxAmount) === null
 
   const currentMonthKey = computeCurrentMonthKey()
   const todayISO = computeTodayISO()

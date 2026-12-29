@@ -62,8 +62,8 @@ func (h *Handler) Sales(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var gross, net, fee int64
-	byMethod := make(map[payments.PaymentMethod]int64)
+	var gross, net, fee domain.Money
+	byMethod := make(map[payments.PaymentMethod]domain.Money)
 	for _, s := range sales {
 		gross += s.GrossAmount
 		net += s.NetAmount
@@ -72,7 +72,7 @@ func (h *Handler) Sales(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.OK(w, map[string]any{
 		"sales":     responseSales(sales),
-		"totals":    map[string]int64{"gross": gross, "net": net, "fee": fee},
+		"totals":    map[string]domain.Money{"gross": gross, "net": net, "fee": fee},
 		"by_method": byMethod,
 		"from":      from.String(), "to": to.String(),
 	})
@@ -96,7 +96,7 @@ func (h *Handler) Receivables(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, "failed to list receivables", http.StatusInternalServerError)
 		return
 	}
-	var total int64
+	var total domain.Money
 	for _, rc := range recv {
 		total += rc.Amount
 	}

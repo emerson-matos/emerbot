@@ -19,6 +19,7 @@ import { brlAxisTick, chartColor, tooltipProps } from "@/lib/chart";
 import { formatBRL } from "@/lib/format";
 import { todayISO } from "@/lib/entries";
 import type { DayCash } from "../api/types";
+import { toReais } from "@/lib/money";
 
 interface Props {
   /**
@@ -58,7 +59,7 @@ export default function CashFlowChart({ data }: Props) {
     const today = todayISO();
 
     const formatted = data.map((point) => {
-      const balance = point.balance / 100;
+      const balance = point.balance;
       const label = format(parseISO(point.date), "dd/MM", {
         locale: ptBR,
       });
@@ -117,7 +118,7 @@ export default function CashFlowChart({ data }: Props) {
           <span className="text-xs font-medium text-muted-foreground">
             Mediana/dia:{" "}
             <span className="font-semibold text-foreground tabular-nums">
-              {formatBRL(Math.round(medianBalance * 100))}
+              {formatBRL(toReais(medianBalance))}
             </span>
           </span>
         </CardTitle>
@@ -199,7 +200,7 @@ export default function CashFlowChart({ data }: Props) {
             <Tooltip
               {...tooltipProps}
               formatter={(value, name) => [
-                formatBRL(Number(value ?? 0) * 100),
+                formatBRL(toReais(Number(value ?? 0))),
                 name === "forecast" ? "Saldo projetado" : "Saldo",
               ]}
             />

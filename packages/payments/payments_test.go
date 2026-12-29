@@ -20,7 +20,7 @@ func mustDate(t *testing.T, s string) domain.CalendarDate {
 func TestParseCentavos(t *testing.T) {
 	cases := []struct {
 		in   string
-		want int64
+		want domain.Money
 	}{
 		{"108.96", 10896},
 		{"107.5", 10750},

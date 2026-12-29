@@ -4,8 +4,9 @@ import (
 	"fmt"
 	"math"
 	"strconv"
-	"strings"
 	"time"
+
+	"github.com/emerson/emerbot/packages/domain"
 )
 
 // weekdayNames is the full Portuguese name for each weekday, indexed by
@@ -33,39 +34,6 @@ var monthAbbrev = [12]string{
 	"jul.", "ago.", "set.", "out.", "nov.", "dez.",
 }
 
-// formatBRL renders centavos as Brazilian currency ("R$ 1.234,56"). The
-// browser used Intl.NumberFormat for this; the strings end up inside insight
-// and recommendation copy, so they are built here rather than left to each
-// consumer to re-derive.
-func formatBRL(centavos int64) string {
-	negative := centavos < 0
-	if negative {
-		centavos = -centavos
-	}
-	reais := centavos / 100
-	cents := centavos % 100
-
-	digits := strconv.FormatInt(reais, 10)
-	var b strings.Builder
-	if negative {
-		b.WriteString("-")
-	}
-	b.WriteString("R$ ")
-	// Group thousands with dots, right to left.
-	for i, d := range digits {
-		if i > 0 && (len(digits)-i)%3 == 0 {
-			b.WriteString(".")
-		}
-		b.WriteRune(d)
-	}
-	fmt.Fprintf(&b, ",%02d", cents)
-	return b.String()
-}
-
-// There is deliberately no float variant of formatBRL: every amount that
-// reaches the copy is already a whole centavo, rounded once where it was
-// derived rather than once per consumer that prints it.
-
 // dayMonthLabel renders "12 de jul." — the short day label used for
 // highlights.
 func dayMonthLabel(t time.Time) string {
@@ -77,18 +45,24 @@ func monthYearLabel(t time.Time) string {
 	return fmt.Sprintf("%s de %d", monthAbbrev[int(t.Month())-1], t.Year())
 }
 
-// roundToInt64 rounds half away from zero, matching Math.round for the
+// roundHalfAway rounds half away from zero, matching Math.round for the
 // positive values these helpers see and staying symmetric for negatives.
-func roundToInt64(v float64) int64 {
+func roundHalfAway(v float64) float64 {
 	if math.IsNaN(v) || math.IsInf(v, 0) {
 		return 0
 	}
-	return int64(math.Round(v))
+	return math.Round(v)
 }
 
-// roundToInt is roundToInt64 for the percentage fields, which are plain ints.
+// roundToMoney rounds an average or a scaled amount to a whole centavo, once,
+// where it is derived — never again by whoever prints it.
+func roundToMoney(centavos float64) domain.Money {
+	return domain.Money(roundHalfAway(centavos))
+}
+
+// roundToInt is the same rounding for the percentage fields, which are plain ints.
 func roundToInt(v float64) int {
-	return int(roundToInt64(v))
+	return int(roundHalfAway(v))
 }
 
 // pluralDias renders "1 dia" / "N dias".

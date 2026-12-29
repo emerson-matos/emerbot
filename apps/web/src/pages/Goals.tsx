@@ -14,6 +14,7 @@ import { useGoal, useSaveGoalMutation } from '../api/queries'
 import { useMonthlyAnalysis } from '../hooks/useMonthlyAnalysis'
 import { currentMonthKey } from '@/lib/entries'
 import type { YearMonth } from '@/api/types'
+import { toReais } from '@/lib/money'
 
 function ProgressBar({ pct, color }: { pct: number; color: string }) {
   return (
@@ -52,8 +53,8 @@ export default function Goals() {
 
   useEffect(() => {
     if (goal) {
-      setRevenueInput(String(goal.RevenueTarget / 100))
-      setExpenseInput(String(goal.ExpenseTarget / 100))
+      setRevenueInput(String(goal.RevenueTarget))
+      setExpenseInput(String(goal.ExpenseTarget))
     }
   }, [goal])
 
@@ -61,17 +62,17 @@ export default function Goals() {
   const actualRevenue = analysis?.goals.revenueActual ?? 0
   const actualExpense = analysis?.goals.expenseActual ?? 0
 
-  const revenueTarget = Math.round(Number(revenueInput) * 100)
-  const expenseTarget = Math.round(Number(expenseInput) * 100)
+  const revenueTarget = toReais(Number(revenueInput))
+  const expenseTarget = toReais(Number(expenseInput))
   const revenuePct = revenueTarget > 0 ? Math.min(100, (actualRevenue / revenueTarget) * 100) : 0
   const expPct = expenseTarget > 0 ? Math.min(100, (actualExpense / expenseTarget) * 100) : 0
   const revenueColor = revenuePct >= 100 ? 'var(--success)' : 'var(--info)'
   const expColor = expPct > 100 ? 'var(--destructive)' : expPct >= 80 ? 'var(--warning)' : 'var(--info)'
 
   const monthsHit = history.filter(h => h.revenueTarget !== null && h.revenue >= h.revenueTarget).length
-  const avgRevenue = history.length
-    ? Math.round(history.reduce((s, h) => s + h.revenue, 0) / history.length)
-    : 0
+  const avgRevenue = toReais(
+    history.length ? history.reduce((s, h) => s + h.revenue, 0) / history.length : 0,
+  )
 
   return (
     <div className="space-y-6">

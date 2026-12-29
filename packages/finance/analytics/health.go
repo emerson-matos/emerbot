@@ -262,7 +262,7 @@ func healthScore(messages []Insight) int {
 // for later in the month are not days that "went by without movimento", and
 // counting them made a fresh month read as "0 dos 8 dias no azul".
 func countDays(entries []domain.FinancialEntry, throughDay int) (positive, total int) {
-	byDate := map[string]int64{}
+	byDate := map[string]domain.Money{}
 	for _, e := range entries {
 		effective := pkgfinance.EffectiveDate(e)
 		if effective.Day() > throughDay {
@@ -287,7 +287,7 @@ func countDays(entries []domain.FinancialEntry, throughDay int) (positive, total
 // realized balance is critical on its own, regardless of how many cheerful
 // insights came before it. balance is the result over the days that have
 // finished — a month whose bills are merely *booked* has not gone critical yet.
-func healthStatus(balance int64, messages []Insight) HealthStatus {
+func healthStatus(balance domain.Money, messages []Insight) HealthStatus {
 	if balance < 0 {
 		return HealthCritico
 	}

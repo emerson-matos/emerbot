@@ -7,6 +7,7 @@ import {
 } from "./api-error";
 import { cognitoInitiateAuth } from "./cognito";
 import type {
+  Reais,
   Analysis,
   ProjectionExperiment,
   Entry,
@@ -184,7 +185,7 @@ export const api = {
     },
     save: (
       month: string,
-      data: { revenue_target?: number; expense_target?: number },
+      data: { revenue_target?: Reais; expense_target?: Reais },
     ) =>
       httpClient<{ goal: Goal }>("/goals", {
         method: "PUT",

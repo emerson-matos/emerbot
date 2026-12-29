@@ -27,7 +27,7 @@ import { useProjectionExperiment } from '../hooks/useProjectionExperiment'
 import { formatBRL, formatMonthLabel } from '@/lib/format'
 import { weekdayFull } from '@/lib/weekdays'
 import { currentMonthKey } from '@/lib/entries'
-import type { YearMonth, Analysis, FinancialHealthStatus, MonthTrend, Period, Recommendation, TrendDirection } from '@/api/types'
+import type { Reais, YearMonth, Analysis, FinancialHealthStatus, MonthTrend, Period, Recommendation, TrendDirection } from '@/api/types'
 import { projectionBasisNote, projectionTone } from '@/lib/projection'
 import CashWeek from '@/components/CashWeek'
 import { todayISO } from '@/lib/entries'
@@ -359,9 +359,9 @@ function HealthSection({ data }: { data: Analysis['health'] }) {
  * does the bar clear the mark or not.
  */
 function GoalBar({ actual, remaining, target }: {
-  actual: number
-  remaining: number
-  target: number
+  actual: Reais
+  remaining: Reais
+  target: Reais
 }) {
   const scale = Math.max(actual + remaining, target)
   if (scale <= 0) return null

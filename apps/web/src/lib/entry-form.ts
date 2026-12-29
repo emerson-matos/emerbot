@@ -1,4 +1,5 @@
-import type { Entry, IncomeOrigin, UpdateEntryInput } from '../api/types'
+import type { Entry, IncomeOrigin, Reais, UpdateEntryInput } from '../api/types'
+import { toReais } from './money'
 
 /**
  * The fields a lançamento is written with, shared by the create and edit
@@ -19,26 +20,26 @@ export interface EntryFormValues {
 export type EntryFormField = keyof Omit<EntryFormValues, 'type'>
 
 /**
- * Centavos, the unit the API stores, or null when the field does not hold a
+ * The amount in reais, or null when the field does not hold a
  * usable positive amount. Null is a validation failure, never a zero — a
  * lançamento worth R$ 0,00 is a typo, not a transaction.
  */
-export function amountToCents(raw: string): number | null {
+export function parseAmountField(raw: string): Reais | null {
   const value = Number.parseFloat(raw)
   if (!Number.isFinite(value) || value <= 0) return null
-  return Math.round(value * 100)
+  return toReais(value)
 }
 
 /** The inverse, for prefilling the edit form from a stored entry. */
-export function centsToAmountField(centavos: number): string {
-  return (centavos / 100).toFixed(2)
+export function amountField(value: Reais): string {
+  return value.toFixed(2)
 }
 
 export function entryFormErrors(values: EntryFormValues): Record<EntryFormField, boolean> {
   return {
     description: !values.description.trim(),
     category: !values.category,
-    amount: amountToCents(values.amount) === null,
+    amount: parseAmountField(values.amount) === null,
     date: !values.date,
   }
 }
@@ -66,7 +67,7 @@ export function entryToFormValues(entry: Entry): EntryFormValues {
     type: entry.Type,
     description: entry.Description,
     category: entry.Category,
-    amount: centsToAmountField(entry.Amount),
+    amount: amountField(entry.Amount),
     date: entry.TransactionDate,
   }
 }
@@ -119,8 +120,8 @@ export function editEntryPatch(
   if (current.status !== initial.status) patch.payment_status = current.status
   if (current.supplier !== initial.supplier) patch.supplier = current.supplier
 
-  const amount = amountToCents(current.amount)
-  if (amount !== null && amount !== amountToCents(initial.amount)) patch.amount = amount
+  const amount = parseAmountField(current.amount)
+  if (amount !== null && amount !== parseAmountField(initial.amount)) patch.amount = amount
 
   // Origin only exists on income. When an entry becomes an expense the server
   // drops it, so sending one would be noise at best and a rejected request at

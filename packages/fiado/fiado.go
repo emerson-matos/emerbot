@@ -46,7 +46,7 @@ type Movement struct {
 	// same day — routine at a counter — from overwriting each other.
 	ID          string
 	Date        domain.CalendarDate
-	Amount      int64 // centavos, signed: positive is debt, negative is payment
+	Amount      domain.Money // centavos, signed: positive is debt, negative is payment
 	Description string
 	CreatedAt   time.Time
 }
@@ -64,7 +64,7 @@ type Debtor struct {
 	// Balance is centavos. Positive is owed to the pharmacy; negative is the
 	// client's credit — they paid more than they owed, which is a real thing
 	// that happens and is recorded rather than refused.
-	Balance int64
+	Balance domain.Money
 	// Since is the day the balance left zero, cleared as soon as there is no
 	// debt left to date from (see clearSince — a credit counts as settled).
 	// It is not "the oldest open purchase": the two diverge as soon as a client
@@ -96,7 +96,7 @@ var (
 
 // MaxAmountCentavos bounds one movement at R$ 1.000.000,00. A caderninho line
 // is a counter purchase; anything past this is a typo or a hallucination.
-const MaxAmountCentavos int64 = 1_000_000_00
+const MaxAmountCentavos domain.Money = 1_000_000_00
 
 // MaxNameLen and MaxDescriptionLen bound the two free-text fields. Both end up
 // in a DynamoDB item, and the name also seeds a sort key component.
@@ -116,7 +116,7 @@ func ClientSlug(name string) string {
 // NewMovement builds a movement from what a caller heard: a name as typed, a
 // signed amount in centavos, a day and a note. It generates the ULID and the
 // slug, so no caller has to know how either is made.
-func NewMovement(userID, name string, amount int64, date domain.CalendarDate, description string) (Movement, error) {
+func NewMovement(userID, name string, amount domain.Money, date domain.CalendarDate, description string) (Movement, error) {
 	name = strings.Join(strings.Fields(name), " ")
 	slug := ClientSlug(name)
 	if slug == "" {
@@ -220,7 +220,7 @@ func DaysOpen(d Debtor, today domain.CalendarDate) *int {
 // "kind" field would let a correction be posted as a payment and inflate what
 // the client has paid. Both figures come back positive, because that is how
 // they are spoken.
-func Totals(movements []Movement) (taken, paid int64) {
+func Totals(movements []Movement) (taken, paid domain.Money) {
 	for _, m := range movements {
 		if m.Amount > 0 {
 			taken += m.Amount
@@ -233,8 +233,8 @@ func Totals(movements []Movement) (taken, paid int64) {
 
 // Sum is the balance the movements add up to. It is the definition of a
 // debtor's balance; Debtor.Balance is only a cache of it (see Debtor).
-func Sum(movements []Movement) int64 {
-	var total int64
+func Sum(movements []Movement) domain.Money {
+	var total domain.Money
 	for _, m := range movements {
 		total += m.Amount
 	}
@@ -250,7 +250,7 @@ func Sum(movements []Movement) int64 {
 // balance that had been settled, which is the one case where the day is no
 // longer written down anywhere.
 func sinceFromMovements(movements []Movement) *domain.CalendarDate {
-	var running int64
+	var running domain.Money
 	var since *domain.CalendarDate
 	for _, m := range movements {
 		was := running

@@ -33,7 +33,7 @@ func clock(t *testing.T, month, date string) monthClock {
 	return newMonthClock(month, at12(t, date))
 }
 
-func sale(t *testing.T, date string, amount int64) domain.FinancialEntry {
+func sale(t *testing.T, date string, amount domain.Money) domain.FinancialEntry {
 	t.Helper()
 	return domain.FinancialEntry{
 		TransactionDate: day(t, date),
@@ -44,7 +44,7 @@ func sale(t *testing.T, date string, amount int64) domain.FinancialEntry {
 	}
 }
 
-func expense(t *testing.T, date, category string, amount int64) domain.FinancialEntry {
+func expense(t *testing.T, date, category string, amount domain.Money) domain.FinancialEntry {
 	t.Helper()
 	return domain.FinancialEntry{
 		TransactionDate: day(t, date),
@@ -59,7 +59,7 @@ func expense(t *testing.T, date, category string, amount int64) domain.Financial
 // through a window of fixture sales. Every weekday is marked as observed for one
 // week, so the sample reaches seven and the rates read as an ordinary,
 // fully-backed projection.
-func ratesFor(avgs ...int64) dailyRates {
+func ratesFor(avgs ...domain.Money) dailyRates {
 	rates := dailyRates{weeks: [daysInWeek]int{1, 1, 1, 1, 1, 1, 1}}
 	copy(rates.avg[:], avgs)
 	return rates
@@ -81,7 +81,7 @@ func at12(t *testing.T, date string) time.Time {
 // summary builds a month where every inflow is a paid sale — the common case
 // the analytics assertions are written against. Tests that need faturamento and
 // entradas de caixa to diverge set the fields directly.
-func summary(income, expense int64) *pkgfinance.MonthlySummary {
+func summary(income, expense domain.Money) *pkgfinance.MonthlySummary {
 	return &pkgfinance.MonthlySummary{
 		TotalRevenue:    income,
 		TotalCashIn:     income,
@@ -94,7 +94,7 @@ func summary(income, expense int64) *pkgfinance.MonthlySummary {
 func TestBuildTrend(t *testing.T) {
 	tests := []struct {
 		name              string
-		current, previous int64
+		current, previous domain.Money
 		wantChange        int
 		wantDirection     TrendDirection
 	}{
@@ -122,7 +122,7 @@ func TestRecentFactorUsesMedianRatherThanAnExceptionalDay(t *testing.T) {
 	entries := make([]domain.FinancialEntry, 0, recentRegimeDays)
 	start := to.Time().AddDate(0, 0, -(recentRegimeDays - 1))
 	for current := start; !current.After(to.Time()); current = current.AddDate(0, 0, 1) {
-		amount := int64(110000)
+		amount := domain.Money(110000)
 		if current.Format("2006-01-02") == "2026-08-01" {
 			amount = 470000 // must not move the median from the current rhythm.
 		}
@@ -154,7 +154,7 @@ func TestWeekdayForecastErrorsAreOutOfSample(t *testing.T) {
 	// because the baseline for a day ends the day before it.
 	entries := make([]domain.FinancialEntry, 0, 80)
 	for current := at12(t, "2026-05-26"); !current.After(at12(t, "2026-08-10")); current = current.AddDate(0, 0, 1) {
-		amount := int64(100000)
+		amount := domain.Money(100000)
 		if current.Format("2006-01-02") == "2026-08-10" {
 			amount = 200000
 		}
@@ -304,7 +304,7 @@ func TestALoanIsNotASalesDayButIsStillCash(t *testing.T) {
 // "sales minus every expense" — reporting a loss for a month an aporte covered.
 func TestTrendsSeparateFaturamentoFromResultado(t *testing.T) {
 	now := at12(t, "2026-07-31")
-	aporte := func(date string, amount int64) domain.FinancialEntry {
+	aporte := func(date string, amount domain.Money) domain.FinancialEntry {
 		return domain.FinancialEntry{
 			TransactionDate: day(t, date),
 			Amount:          amount,
@@ -342,7 +342,7 @@ func TestCashOutDaysRankedAndCapped(t *testing.T) {
 	// Six spending days, each heavier than the last.
 	for i := 1; i <= 6; i++ {
 		entries = append(entries, expense(t, time.Date(2026, 7, i, 0, 0, 0, 0, time.UTC).Format("2006-01-02"),
-			"fornecedor_geral", int64(i)*1000))
+			"fornecedor_geral", domain.Money(i)*1000))
 	}
 	entries = append(
 		entries,
@@ -399,7 +399,7 @@ func TestExpenseComposition(t *testing.T) {
 // "Empréstimos" would not make one, and a loan filed under "Venda Balcão" is
 // still not one.
 func TestRevenueComposition(t *testing.T) {
-	atacado := func(date string, amount int64) domain.FinancialEntry {
+	atacado := func(date string, amount domain.Money) domain.FinancialEntry {
 		e := sale(t, date, amount)
 		e.Category = "venda_atacado"
 		return e
@@ -454,7 +454,7 @@ func TestRevenueCompositionDecomposesFaturamento(t *testing.T) {
 		Now:            at12(t, "2026-07-15"),
 	})
 
-	var composed int64
+	var composed domain.Money
 	for _, c := range got.RevenueComposition {
 		composed += c.Amount
 	}
@@ -501,7 +501,7 @@ func TestToolPayloadCarriesRevenueByCategory(t *testing.T) {
 		composition = append(composition, CategoryComposition{
 			CategoryID:   fmt.Sprintf("venda_%d", i),
 			CategoryName: fmt.Sprintf("Venda %d", i),
-			Amount:       int64(1000 * (maxToolCategories + 2 - i)),
+			Amount:       domain.Money(1000 * (maxToolCategories + 2 - i)),
 			Percentage:   10,
 		})
 	}
@@ -546,8 +546,8 @@ func TestGoalProgress(t *testing.T) {
 	// and the despesa the KPI row reports, so the goal card cannot quote a
 	// different total for the same month than the row above it does.
 	const (
-		revenue int64 = 40000
-		expense int64 = 30000
+		revenue domain.Money = 40000
+		expense domain.Money = 30000
 	)
 
 	t.Run("without a goal", func(t *testing.T) {
@@ -817,7 +817,7 @@ func TestWeekComparison(t *testing.T) {
 	}
 	// 20000 so far + 4 remaining days at last week's 30000/7 per day, to the
 	// nearest centavo.
-	if want := int64(37143); got.ProjectedWeekly != want {
+	if want := domain.Money(37143); got.ProjectedWeekly != want {
 		t.Errorf("ProjectedWeekly = %d, want %d", got.ProjectedWeekly, want)
 	}
 	if got.MonthlyTarget != 500000 {
@@ -851,7 +851,7 @@ func TestWeekComparisonTreatsSundayAsTheEndOfItsWeek(t *testing.T) {
 func TestHealthStatusEscalates(t *testing.T) {
 	tests := []struct {
 		name     string
-		balance  int64
+		balance  domain.Money
 		messages []Insight
 		want     HealthStatus
 	}{
@@ -900,7 +900,7 @@ func TestRevenueDropWarnsAndAdvisesTogether(t *testing.T) {
 
 	// Sweep the whole range either side of the threshold, at odd totals so the
 	// rounding boundary is actually crossed rather than stepped over.
-	for _, previous := range []int64{100000, 333333, 987654} {
+	for _, previous := range []domain.Money{100000, 333333, 987654} {
 		for current := previous / 2; current <= previous; current += previous / 53 {
 			compared := comparison{
 				current:  monthTotals{revenue: current, income: current, expense: 1000, balance: current - 1000},
@@ -932,7 +932,7 @@ func TestRevenueDropWarnsAndAdvisesTogether(t *testing.T) {
 func TestWeekPaceVerdictIsShared(t *testing.T) {
 	for _, tc := range []struct {
 		name              string
-		current, previous int64
+		current, previous domain.Money
 		wantDirection     TrendDirection
 		wantInsight       InsightType
 	}{
@@ -1158,13 +1158,13 @@ func TestProjectionIsTheOnlyPerDayAsk(t *testing.T) {
 
 	got := buildProjection(rates, goals, clock(t, "2026-07", "2026-07-26"), 0)
 
-	if want := int64(600000); got.Remaining != want {
+	if want := domain.Money(600000); got.Remaining != want {
 		t.Errorf("Remaining = %d, want six days at R$1.000,00 (%d)", got.Remaining, want)
 	}
-	if want := int64(3377500); got.Projected != want {
+	if want := domain.Money(3377500); got.Projected != want {
 		t.Errorf("Projected = %d, want actual plus the days left (%d)", got.Projected, want)
 	}
-	if want := int64(222500); got.Gap != want {
+	if want := domain.Money(222500); got.Gap != want {
 		t.Errorf("Gap = %d, want what the projection still misses (%d)", got.Gap, want)
 	}
 	if got.OnTrack {
@@ -1180,7 +1180,7 @@ func TestProjectionCountsTodayAsADayStillToTrade(t *testing.T) {
 
 	got := buildProjection(fridayOnly, goals, clock(t, "2026-07", "2026-07-31"), 0)
 
-	if want := int64(100000); got.Remaining != want {
+	if want := domain.Money(100000); got.Remaining != want {
 		t.Errorf("Remaining = %d, want today's Friday average (%d)", got.Remaining, want)
 	}
 	if !got.OnTrack {
@@ -1195,7 +1195,7 @@ func TestProjectionDoesNotCountTodayTwice(t *testing.T) {
 
 	got := buildProjection(fridayOnly, goals, clock(t, "2026-07", "2026-07-31"), 40000)
 
-	if want := int64(60000); got.Remaining != want {
+	if want := domain.Money(60000); got.Remaining != want {
 		t.Errorf("Remaining = %d, want the rest of today (%d)", got.Remaining, want)
 	}
 
@@ -1220,7 +1220,7 @@ func TestProjectionHasNothingLeftForAClosedMonth(t *testing.T) {
 	if got.OnTrack {
 		t.Error("OnTrack = true, want false — the month closed under its target")
 	}
-	if want := int64(100000); got.Gap != want {
+	if want := domain.Money(100000); got.Gap != want {
 		t.Errorf("Gap = %d, want %d", got.Gap, want)
 	}
 	// No days left to spread the shortfall over, so there is no ask to make.
@@ -1485,7 +1485,7 @@ func TestPlanPricesAnyDayAtItsOwnRhythm(t *testing.T) {
 	if next.Historical != 100000 {
 		t.Errorf("Historical = %d, want Tuesday's own average", next.Historical)
 	}
-	if want := roundToInt64(float64(next.Historical) * today.Factor); next.Target != want {
+	if want := roundToMoney(float64(next.Historical) * today.Factor); next.Target != want {
 		t.Errorf("Target = %d, want Tuesday's average at the plan's factor (%d)", next.Target, want)
 	}
 	// A Tuesday worth half a Monday is asked for half of what the Monday is,
@@ -1542,19 +1542,19 @@ func TestTheRemainingAsksSumToWhatIsMissing(t *testing.T) {
 	rates := ratesFor(40000, 120000, 110000, 100000, 120000, 130000, 150000)
 	monthClock := clock(t, "2026-07", "2026-07-23")
 
-	sumOfAsks := func(p Projection) int64 {
-		var asked int64
+	sumOfAsks := func(p Projection) domain.Money {
+		var asked domain.Money
 		for d := monthClock.today; d <= monthClock.total; d++ {
 			asked += p.Plan.at(rates, monthClock, d, 0).Target
 		}
 		return asked
 	}
-	var usualRhythm int64
+	var usualRhythm domain.Money
 	for d := monthClock.today; d <= monthClock.total; d++ {
 		usualRhythm += rates.avg[int(monthClock.weekdayOf(d))]
 	}
 	// Rounding to the centavo, once per day.
-	slack := int64(monthClock.remaining)
+	slack := domain.Money(monthClock.remaining)
 
 	// A month behind its goal: the asks close the gap exactly, as they always did.
 	behind := buildProjection(rates,
@@ -1590,14 +1590,14 @@ func TestTheProjectionNeverAssumesLessThanTheAverage(t *testing.T) {
 	rates := ratesFor(40000, 120000, 110000, 100000, 120000, 130000, 150000)
 	monthClock := clock(t, "2026-07", "2026-07-23")
 
-	var usualRhythm int64
+	var usualRhythm domain.Money
 	for d := monthClock.today; d <= monthClock.total; d++ {
 		usualRhythm += rates.avg[int(monthClock.weekdayOf(d))]
 	}
 	// R$ 9.000,00 banked before today, and today told three ways: not open yet,
 	// half an ordinary Thursday in, and well past one.
 	const banked = 900000
-	for _, todayRevenue := range []int64{0, 60000, 400000} {
+	for _, todayRevenue := range []domain.Money{0, 60000, 400000} {
 		goals := GoalProgress{
 			RevenueTarget: 4000000, RevenueActual: banked + todayRevenue,
 			DaysTotal: 31, DaysRemaining: 9,
@@ -1633,7 +1633,7 @@ func TestPlannedCloseNeverFallsBelowTheProjection(t *testing.T) {
 		t.Errorf("PlannedClose = %d, want above the passive projection (%d) on a month behind its goal",
 			behind.PlannedClose, behind.Projected)
 	}
-	if diff := behind.PlannedClose - behind.Target; diff > int64(monthClock.remaining) || diff < -int64(monthClock.remaining) {
+	if diff := behind.PlannedClose - behind.Target; diff > domain.Money(monthClock.remaining) || diff < -domain.Money(monthClock.remaining) {
 		t.Errorf("PlannedClose = %d, want the month's goal (%d)", behind.PlannedClose, behind.Target)
 	}
 
@@ -1772,7 +1772,7 @@ func TestProjectionWithoutAGoalHasNothingToPace(t *testing.T) {
 	}
 	// The projection itself still stands: Monday the 27th is the only day left
 	// with an average.
-	if want := int64(150000); got.Projected != want {
+	if want := domain.Money(150000); got.Projected != want {
 		t.Errorf("Projected = %d, want %d", got.Projected, want)
 	}
 }
@@ -1808,7 +1808,7 @@ func TestProjectionRatesLearnTheWeekFromTheTrailingWindow(t *testing.T) {
 	// average of the two: August's is the window's most recent week and carries
 	// full weight, July's is three weeks older and carries about a third, so the
 	// rate leans towards the recent 120000 rather than sitting flat at 110000.
-	if want := int64(115098); rates.avg[6] != want {
+	if want := domain.Money(115098); rates.avg[6] != want {
 		t.Errorf("Saturday = %d, want both Saturdays weighted (%d)", rates.avg[6], want)
 	}
 	if rates.basis() != ProjectionFromWindow {
@@ -1832,7 +1832,7 @@ func TestTheMonthIsProjectedAtTheRatesTheCardShows(t *testing.T) {
 		monday := day(t, "2026-06-08").Time().AddDate(0, 0, week*7)
 		for d := range 7 {
 			date := domain.NewCalendarDate(monday.AddDate(0, 0, d))
-			window = append(window, sale(t, date.String(), int64(100000+week*7000+d*3000)))
+			window = append(window, sale(t, date.String(), domain.Money(100000+week*7000+d*3000)))
 		}
 	}
 
@@ -1844,7 +1844,7 @@ func TestTheMonthIsProjectedAtTheRatesTheCardShows(t *testing.T) {
 
 	// What the card promises for the 3rd through the 31st, read off the card
 	// itself by looking up each remaining date's weekday row.
-	var wantRemaining int64
+	var wantRemaining domain.Money
 	for d := monthClock.today; d <= monthClock.total; d++ {
 		date := time.Date(2026, time.August, d, 12, 0, 0, 0, now.Location())
 		wantRemaining += card[int(date.Weekday())].Avg
@@ -1856,7 +1856,7 @@ func TestTheMonthIsProjectedAtTheRatesTheCardShows(t *testing.T) {
 		t.Errorf("projection prices the rest of the month at %d, but the card's own rows add up to %d",
 			got.Remaining, wantRemaining)
 	}
-	if want := int64(500000) + wantRemaining; got.Projected != want {
+	if want := domain.Money(500000) + wantRemaining; got.Projected != want {
 		t.Errorf("Projected = %d, want faturamento so far plus the card's remaining days (%d)", got.Projected, want)
 	}
 }
@@ -1877,7 +1877,7 @@ func TestProjectionIsAlwaysActualPlusRemaining(t *testing.T) {
 		rates        dailyRates
 		goals        GoalProgress
 		month, now   string
-		todayRevenue int64
+		todayRevenue domain.Money
 	}{
 		{"mid-month", week, inAugust, "2026-08", "2026-08-04", 0},
 		{"today already part traded", week, inAugust, "2026-08", "2026-08-04", 50000},
@@ -1927,11 +1927,11 @@ func TestTheRestOfTheMonthIsPricedAtItsRemainingWeekdays(t *testing.T) {
 	from, to := monthClock.projectionWindow()
 	var window []domain.FinancialEntry
 	for d := from.Time(); !d.After(to.Time()); d = d.AddDate(0, 0, 1) {
-		window = append(window, sale(t, domain.NewCalendarDate(d).String(), int64(100000+d.YearDay()*137)))
+		window = append(window, sale(t, domain.NewCalendarDate(d).String(), domain.Money(100000+d.YearDay()*137)))
 	}
 	rates := projectionRates(window, from, to)
 
-	var perWeek int64
+	var perWeek domain.Money
 	for _, avg := range rates.avg {
 		perWeek += avg
 	}
@@ -1956,7 +1956,7 @@ func TestTheRestOfTheMonthIsPricedAtItsRemainingWeekdays(t *testing.T) {
 	}
 	partial := buildProjection(rates, goals, monthClock, soldToday)
 	if want := 4*perWeek - soldToday; partial.Remaining != want {
-		t.Errorf("Remaining = %d with %d already sold today, want %d", partial.Remaining, int64(soldToday), want)
+		t.Errorf("Remaining = %d with %d already sold today, want %d", partial.Remaining, domain.Money(soldToday), want)
 	}
 }
 
@@ -1967,7 +1967,7 @@ func TestProjectionRatesFollowARecentShift(t *testing.T) {
 	var window []domain.FinancialEntry
 	for week := range 8 {
 		monday := day(t, "2026-06-08").Time().AddDate(0, 0, week*7)
-		amount := int64(100000)
+		amount := domain.Money(100000)
 		if week >= 6 { // the last two weeks of the window
 			amount = 200000
 		}
@@ -2028,7 +2028,7 @@ func TestProjectionRatesIgnoreWhatFallsOutsideTheWindow(t *testing.T) {
 
 	rates := projectionRates(window, from, to)
 
-	if want := int64(100000); rates.avg[1] != want {
+	if want := domain.Money(100000); rates.avg[1] != want {
 		t.Errorf("Monday = %d, want only the Monday inside the window (%d)", rates.avg[1], want)
 	}
 	if rates.sample() != 1 {
@@ -2274,7 +2274,7 @@ func TestRecommendationsFlagTrendsAndRunway(t *testing.T) {
 
 func TestFormatBRL(t *testing.T) {
 	tests := []struct {
-		centavos int64
+		centavos domain.Money
 		want     string
 	}{
 		{0, "R$ 0,00"},
@@ -2284,8 +2284,8 @@ func TestFormatBRL(t *testing.T) {
 		{-2550, "-R$ 25,50"},
 	}
 	for _, tc := range tests {
-		if got := formatBRL(tc.centavos); got != tc.want {
-			t.Errorf("formatBRL(%d) = %q, want %q", tc.centavos, got, tc.want)
+		if got := tc.centavos.BRL(); got != tc.want {
+			t.Errorf("(%d).BRL() = %q, want %q", tc.centavos, got, tc.want)
 		}
 	}
 }
@@ -2420,7 +2420,7 @@ func TestBuildQuotesOnePerDayAskEverywhere(t *testing.T) {
 		t.Errorf("tool payload acceleration pct = %v, want %v", got.ToolPayload()["aceleracao_necessaria_pct"], want)
 	}
 	// And one projection of the month, not one per consumer.
-	if want := reais(got.Projection.Projected); got.ToolPayload()["projecao_do_mes"] != want {
+	if want := got.Projection.Projected.Reais(); got.ToolPayload()["projecao_do_mes"] != want {
 		t.Errorf("projecao_do_mes = %v, want the shared projection (%v)", got.ToolPayload()["projecao_do_mes"], want)
 	}
 }
@@ -2695,7 +2695,7 @@ func TestDigestPayloadTellsTheWriterToDoNothingItCannotDo(t *testing.T) {
 		composition = append(composition, CategoryComposition{
 			CategoryID:   fmt.Sprintf("cat-%d", i),
 			CategoryName: fmt.Sprintf("Categoria %d", i),
-			Amount:       int64(1000 * (i + 1)),
+			Amount:       domain.Money(1000 * (i + 1)),
 			Percentage:   10,
 		})
 	}
@@ -2733,7 +2733,7 @@ func TestToolPayloadCarriesTheDaysAskAndItsHistory(t *testing.T) {
 		monday := day(t, "2026-06-08").Time().AddDate(0, 0, week*7)
 		for d := range daysInWeek {
 			date := domain.NewCalendarDate(monday.AddDate(0, 0, d))
-			amount := int64(120000)
+			amount := domain.Money(120000)
 			if date.Time().Weekday() == time.Sunday {
 				amount = 40000
 			}
@@ -2782,7 +2782,7 @@ func TestToolPayloadCarriesTheDaysAskAndItsHistory(t *testing.T) {
 	}
 	// Sundays are a third of the other days here, so the ask has to be far under
 	// a flat share of the gap — that is the entire reason this field exists.
-	if flat := reais(analysis.Projection.Gap) / float64(analysis.Period.DaysRemaining); hist >= flat {
+	if flat := analysis.Projection.Gap.Reais() / float64(analysis.Period.DaysRemaining); hist >= flat {
 		t.Errorf("Sunday average %v is not below the flat per-day share %v — the fixture no longer tests anything", hist, flat)
 	}
 	if ask := meta["meta"].(float64); ask <= 0 || ask > 4*hist {
@@ -2847,7 +2847,7 @@ func TestDayTargetsPriceEachRegime(t *testing.T) {
 		monday := day(t, "2026-06-08").Time().AddDate(0, 0, week*7)
 		for d := range daysInWeek {
 			date := domain.NewCalendarDate(monday.AddDate(0, 0, d))
-			amount := int64(150000)
+			amount := domain.Money(150000)
 			if date.Time().Weekday() == time.Wednesday {
 				amount = 100000
 			}
@@ -3268,7 +3268,7 @@ func TestToolPayloadWarnsWhenTheExpenseRankingIsCut(t *testing.T) {
 	for i := range cap(composition) {
 		composition = append(composition, CategoryComposition{
 			CategoryName: fmt.Sprintf("categoria %d", i),
-			Amount:       int64(1000 * (cap(composition) - i)),
+			Amount:       domain.Money(1000 * (cap(composition) - i)),
 		})
 	}
 
@@ -3555,7 +3555,7 @@ func TestOpeningWeekDoesNotCompareMismatchedWeekdays(t *testing.T) {
 	var entries []domain.FinancialEntry
 	// July worked every day: R$1.500,00 on weekdays, R$700,00 at weekends.
 	for d := day(t, "2026-07-01").Time(); !d.After(day(t, "2026-07-31").Time()); d = d.AddDate(0, 0, 1) {
-		amount := int64(150000)
+		amount := domain.Money(150000)
 		if wd := d.Weekday(); wd == time.Saturday || wd == time.Sunday {
 			amount = 70000
 		}
@@ -3725,7 +3725,7 @@ func TestRunwayCountsAnOrdinaryDaysReceipts(t *testing.T) {
 		t.Error("ExpectsReceipts = false, want true — the window had trading in it")
 	}
 	// R$3.000,00 booked to the 6th plus four days at R$1.000,00.
-	if want := int64(250000); got.EndOfMonthProjection != want {
+	if want := domain.Money(250000); got.EndOfMonthProjection != want {
 		t.Errorf("EndOfMonthProjection = %d, want %d", got.EndOfMonthProjection, want)
 	}
 
@@ -3757,7 +3757,7 @@ func TestRunwayDoesNotCountAReceiptTwice(t *testing.T) {
 
 	// R$5.800,00 booked, plus the R$200,00 left of today. The 4th adds nothing:
 	// it has already received more than an ordinary Tuesday brings.
-	if want := int64(600000); got.EndOfMonthProjection != want {
+	if want := domain.Money(600000); got.EndOfMonthProjection != want {
 		t.Errorf("EndOfMonthProjection = %d, want %d", got.EndOfMonthProjection, want)
 	}
 }
@@ -3807,7 +3807,7 @@ func TestCashInRatesReadTheDayTheMoneyLands(t *testing.T) {
 	// Both receipts land on a Friday, so the rate is their Gaussian-weighted
 	// average: the 17th is two weeks nearer the end of the window than the 10th
 	// and counts for more, so the figure sits above a flat 200000.
-	if want := int64(230271); rates.avg[int(time.Friday)] != want {
+	if want := domain.Money(230271); rates.avg[int(time.Friday)] != want {
 		t.Errorf("Friday = %d, want both receipts weighted (%d)", rates.avg[int(time.Friday)], want)
 	}
 }
@@ -4073,7 +4073,7 @@ func TestRetrospectiveFiguresStopWhereDespesaStops(t *testing.T) {
 	}
 
 	// A breakdown decomposes a total, so it covers the total's own days.
-	var composed int64
+	var composed domain.Money
 	for _, c := range got.ExpenseComposition {
 		composed += c.Amount
 	}
@@ -4099,8 +4099,8 @@ func TestRetrospectiveFiguresStopWhereDespesaStops(t *testing.T) {
 
 	// And the payload the bot reads carries one despesa, not three.
 	payload := got.ToolPayload(SectionCashOutDays, SectionExpensesFull)
-	if payload["despesa"] != reais(got.KPIs.Despesa) {
-		t.Errorf("payload despesa = %v, want %v", payload["despesa"], reais(got.KPIs.Despesa))
+	if payload["despesa"] != got.KPIs.Despesa.Reais() {
+		t.Errorf("payload despesa = %v, want %v", payload["despesa"], got.KPIs.Despesa.Reais())
 	}
 	meta := payload["meta"].(map[string]any)
 	if meta["despesa_atual"] != payload["despesa"] {
@@ -4134,7 +4134,7 @@ func TestClosedMonthKeepsEveryDay(t *testing.T) {
 	if got.Goals.ExpenseActual != 500000 {
 		t.Errorf("Goals.ExpenseActual = %d, want the whole closed month (500000)", got.Goals.ExpenseActual)
 	}
-	var composed int64
+	var composed domain.Money
 	for _, c := range got.ExpenseComposition {
 		composed += c.Amount
 	}
