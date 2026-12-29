@@ -4,13 +4,12 @@ import {
 } from 'recharts'
 import { BarChart3 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatBRL } from '@/lib/format'
+import { formatBRL, formatMonthShort } from '@/lib/format'
 import { brlAxisTick, chartColor, tooltipProps } from '@/lib/chart'
 import { monthBars } from '@/lib/monthBars'
 import { format } from 'date-fns';
 import { useMonthlyTrend } from '@/api/queries';
 import { useMonthlyAnalysis } from '@/hooks/useMonthlyAnalysis';
-import { ptBR } from 'date-fns/locale';
 import { currentMonthKey } from '@/lib/entries';
 import type { YearMonth } from '@/api/types';
 import { toReais } from '@/lib/money'
@@ -45,7 +44,7 @@ export default function IncomeExpenseChart() {
 
   const data = trendQueries.every(q => q.isSuccess)
     ? trendQueries.map((q, i) => ({
-      month: format(new Date(months3[i] + '-01'), 'MMM', { locale: ptBR }),
+      month: formatMonthShort(months3[i]),
       revenue: q.data!.TotalRevenue,
       expense: q.data!.TotalExpense,
     }))

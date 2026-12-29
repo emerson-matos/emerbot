@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { normalizeSpaces } from "@/test/factories";
 import type { Reais } from "@/api/types";
-import { formatBRL, formatSignedBRL, parseAmount } from "./format";
+import { formatBRL, formatMonthShort, formatSignedBRL, parseAmount } from "./format";
 
 // pt-BR puts U+00A0 between "R$" and the digits; normalize so the expected
 // strings below are plain ASCII and stay legible in a diff.
@@ -103,5 +103,18 @@ describe("parseAmount", () => {
   it("returns null for comma grouping with no decimal part", () => {
     expect(parseAmount("10,555")).toBeNull();
     expect(parseAmount("1,234")).toBeNull();
+  });
+});
+
+describe("formatMonthShort", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  // West of Greenwich a UTC midnight is still the previous day, which put
+  // December's bar under "nov". CI runs in UTC, so the zone is set here.
+  it("names the month itself in Brazil's timezone", () => {
+    vi.stubEnv("TZ", "America/Sao_Paulo");
+    expect(new Date("2026-12-01").getMonth()).toBe(10);
+    expect(formatMonthShort("2026-12")).toBe("dez");
+    expect(formatMonthShort("2026-01")).toBe("jan");
   });
 });

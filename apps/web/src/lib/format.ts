@@ -1,3 +1,5 @@
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import type { Reais } from "@/api/types";
 import { toReais } from "@/lib/money";
 
@@ -36,6 +38,13 @@ export function formatMonthLabel(month: string): string {
   const [y, m] = month.split("-").map(Number);
   const date = new Date(y, m - 1, 1);
   return date.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+}
+
+// The chart-axis version: "2026-12" is "dez". Built from the parts, because
+// new Date("2026-12-01") is midnight UTC — still November in Brazil.
+export function formatMonthShort(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return format(new Date(y, m - 1, 1), "MMM", { locale: ptBR });
 }
 
 export function formatSignedBRL(value: Reais | 0): string {
